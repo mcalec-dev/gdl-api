@@ -88,7 +88,7 @@ const safePath = (baseDir, ...pathComponents) => {
       .flatMap((c) => {
         const str = String(c)
         return str
-          .split(/[,/]+/)
+          .split('/')
           .map((s) => s.trim())
           .filter(Boolean)
       })

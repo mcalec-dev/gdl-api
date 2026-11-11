@@ -11,6 +11,7 @@ const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
 const sendResponse = require('../../../utils/resUtils')
 const { getHostUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { createOAuthState } = require('../../../utils/authUtils')
 
 /**
  * @typedef {object} OAuthAccount
@@ -22,6 +23,7 @@ const { cacheControl } = require('../../../utils/cacheControl')
 
 /**
  * @typedef {object} AuthenticatedUser
+ * @property {string} [uuid]
  * @property {string} id
  * @property {string} username
  * @property {string} [password]
@@ -75,7 +77,7 @@ router.get(
             if (!currentUser.oauth) currentUser.oauth = {}
             currentUser.oauth[provider] = oauthUser.oauth?.[provider]
             await currentUser.save()
-            return res.redirect(302, '/dashboard')
+            return res.redirect(302, `${BASE_PATH}/dashboard/`)
           }
           req.login(oauthUser, (loginErr) => {
             if (loginErr) {
@@ -116,10 +118,16 @@ router.get(
       return sendResponse.error(res, 400, 'Invalid provider')
     }
     try {
+      const state = createOAuthState({
+        sessionId: req.sessionID,
+        provider,
+        action: 'login',
+        expiresInMs: 5 * 60 * 1000,
+      })
       const options =
         provider === 'github'
-          ? { scope: ['user:email'] }
-          : { scope: ['identify', 'email'] }
+          ? { scope: ['user:email'], state }
+          : { scope: ['identify', 'email'], state }
       passport.authenticate(provider, options)(req, res, next)
     } catch (error) {
       log.error('Failed to authenticate OAuth:', error)
@@ -146,10 +154,17 @@ router.get(
       return sendResponse.error(res, 400, 'Provider already linked')
     }
     try {
+      const state = createOAuthState({
+        sessionId: req.sessionID,
+        provider,
+        action: 'link',
+        userId: currentUser.uuid || currentUser.id,
+        expiresInMs: 5 * 60 * 1000,
+      })
       const options =
         provider === 'github'
-          ? { scope: ['user:email'], state: currentUser.id }
-          : { scope: ['identify', 'email'], state: currentUser.id }
+          ? { scope: ['user:email'], state }
+          : { scope: ['identify', 'email'], state }
       passport.authenticate(provider, options)(req, res, next)
     } catch (error) {
       log.error('Failed to authenticate OAuth:', error)
@@ -158,8 +173,8 @@ router.get(
   }
 )
 
-router.get(
-  ['/unlink/:provider', '/unlink/:provider/'],
+router.delete(
+  ['/link/:provider', '/link/:provider/'],
   cacheControl('noStore'),
   requireRole('user'),
   async (req, res) => {
@@ -198,6 +213,19 @@ router.get(
       log.error('Error unlinking provider:', error)
       return sendResponse.error(res, 500, 'Failed to unlink provider')
     }
+  }
+)
+
+router.get(
+  ['/unlink/:provider', '/unlink/:provider/'],
+  cacheControl('noStore'),
+  requireRole('user'),
+  async (req, res) => {
+    return sendResponse.error(
+      res,
+      410,
+      'Provider unlinking requires DELETE /api/auth/provider/link/:provider'
+    )
   }
 )
 

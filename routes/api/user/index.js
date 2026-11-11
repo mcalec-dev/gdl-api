@@ -3,6 +3,7 @@ const log = require('../../../utils/logHandler')
 const { getHostUrl } = require('../../../utils/urlUtils')
 const sendResponse = require('../../../utils/resUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { serializePublicUser } = require('../../../utils/authUtils')
 
 try {
   log.debug('Mounting announcements route')
@@ -20,7 +21,7 @@ try {
 router.get('/', cacheControl('privateVeryShort'), async (req, res) => {
   const baseURL = (await getHostUrl(req)) + '/api'
   return sendResponse(res, 200).json({
-    user: req.user,
+    user: req.user ? serializePublicUser(req.user) : null,
     urls: {
       announcements: baseURL + '/user/announcements',
       dashboard: baseURL + '/user/dashboard',

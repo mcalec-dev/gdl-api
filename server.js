@@ -173,7 +173,7 @@ async function renderApp() {
 }
 
 async function initApp() {
-  app.set('trust proxy', true)
+  app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
   app.use(setReqVars)
   app.use(require('cors')())
   app.use(BodyParser.urlencoded({ extended: true }))
@@ -183,9 +183,11 @@ async function initApp() {
     rateLimit({
       windowMs: RATE_LIMIT_WINDOW,
       max: RATE_LIMIT_MAX,
+      standardHeaders: true,
+      legacyHeaders: false,
       validate: {
-        trustProxy: false,
-        xForwardedForHeader: false,
+        trustProxy: true,
+        xForwardedForHeader: 'x-forwarded-for',
       },
     })
   )
@@ -198,7 +200,7 @@ async function initApp() {
       logReqDateTime: true,
       dateTimeFormat: 'utc',
       logReqUserAgent: true,
-      logRequestBody: true,
+      logRequestBody: false,
       logResponseBody: false,
       logIP: true,
       theme: 'defaultTheme',

@@ -1,6 +1,97 @@
+const crypto = require('node:crypto')
 const log = require('./logHandler')
 const User = require('../models/User')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
+
+const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
+const oauthStateStore = new Map()
+
+/**
+ * @typedef {object} OAuthStateRecord
+ * @property {string} token
+ * @property {string} sessionId
+ * @property {string} provider
+ * @property {'login' | 'link'} action
+ * @property {string} [userId]
+ * @property {number} createdAt
+ * @property {number} expiresAt
+ * @property {boolean} used
+ */
+
+/** @param {any} user */
+function serializePublicUser(user) {
+  if (!user || typeof user !== 'object') return null
+  const safeRoles = Array.isArray(user.roles) ? [...user.roles] : []
+  const safeStatus =
+    typeof user.status === 'string' && user.status ? user.status : 'active'
+  return {
+    uuid: typeof user.uuid === 'string' ? user.uuid : undefined,
+    username: typeof user.username === 'string' ? user.username : undefined,
+    roles: safeRoles,
+    status: safeStatus,
+  }
+}
+
+/** @param {{sessionId: string, provider: string, action?: 'login'|'link', userId?: string, expiresInMs?: number}} input */
+function createOAuthState({
+  sessionId,
+  provider,
+  action = 'login',
+  userId,
+  expiresInMs = OAUTH_STATE_TTL_MS,
+}) {
+  if (!sessionId || !provider || !['login', 'link'].includes(action)) {
+    throw new TypeError('Invalid OAuth state parameters')
+  }
+  const token = crypto.randomBytes(32).toString('hex')
+  const now = Date.now()
+  const record = {
+    token,
+    sessionId,
+    provider,
+    action,
+    userId,
+    createdAt: now,
+    expiresAt: now + expiresInMs,
+    used: false,
+  }
+  oauthStateStore.set(token, record)
+  return token
+}
+
+/** @param {{sessionId: string, provider: string, state?: string, action?: 'login'|'link', expectedUserId?: string}} input */
+function consumeOAuthState({
+  sessionId,
+  provider,
+  state,
+  action = 'login',
+  expectedUserId,
+}) {
+  if (!state || typeof state !== 'string') return null
+  const record = oauthStateStore.get(state)
+  if (!record) return null
+  if (record.sessionId !== sessionId) return null
+  if (record.provider !== provider) return null
+  if (record.action !== action) return null
+  if (record.used) return null
+  if (record.expiresAt <= Date.now()) {
+    oauthStateStore.delete(state)
+    return null
+  }
+  if (typeof expectedUserId === 'string' && record.userId !== expectedUserId) {
+    oauthStateStore.delete(state)
+    return null
+  }
+  record.used = true
+  oauthStateStore.delete(state)
+  return {
+    token: record.token,
+    sessionId: record.sessionId,
+    provider: record.provider,
+    action: record.action,
+    userId: record.userId,
+  }
+}
 
 /** @param {import('express').Response} res @param {number} status @param {string} message */
 function sendAuthError(res, status, message) {
@@ -157,4 +248,7 @@ module.exports = {
   requireAuth,
   enforceActiveSession,
   countActiveSessions,
+  serializePublicUser,
+  createOAuthState,
+  consumeOAuthState,
 }

@@ -17,9 +17,12 @@ function getPaginationCacheKey(
   direction,
   includeMetadata
 ) {
-  const normalized = dirPath.replace(/\\/g, '/').toLowerCase()
+  const normalized = String(dirPath || '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+  const keyDir = normalized || '/'
   const metaFlag = includeMetadata ? '1' : '0'
-  return `listing:${normalized}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}`
+  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}`
 }
 
 /**

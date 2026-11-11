@@ -49,6 +49,10 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     log.debug('No password set for user:', username, email)
     return sendResponse.error(res, 400, 'No password set for this account')
   }
+  if (user.status === 'inactive' || user.status === 'banned') {
+    log.debug('Blocked inactive or banned login attempt:', user.username)
+    return sendResponse.error(res, 403, 'Account is inactive or banned')
+  }
   const match = await bcrypt.compare(password, user.password)
   if (!match) {
     log.debug('Password mismatch:', username, email)

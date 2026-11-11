@@ -133,9 +133,9 @@ async function toggleProvider(provider, linked) {
     return
   }
   await utils.requestJson(
-    utils.getAppUrl(`/api/auth/provider/unlink/${provider}`),
+    utils.getAppUrl(`/api/auth/provider/link/${provider}`),
     {
-      method: 'GET',
+      method: 'DELETE',
       credentials: 'include',
     }
   )
