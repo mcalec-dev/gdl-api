@@ -33,11 +33,14 @@ tags:
     description: Administrative operations
   - name: Pools
     description: File pool management
+security:
+  - cookieAuth: []
 paths:
   /:
     get:
       tags:
         - API
+      security: []
       summary: Get API information and available endpoints
       description: Retrieve general API information, version, and list of available endpoints
       responses:
@@ -87,14 +90,13 @@ paths:
                         type: string
                       stats:
                         type: string
-                      upload:
-                        type: string
                       pool:
                         type: string
   /auth/:
     get:
       tags:
         - Authentication
+      security: []
       summary: Get auth API information
       description: Get available authentication endpoints
       responses:
@@ -122,6 +124,7 @@ paths:
     get:
       tags:
         - Authentication
+      security: []
       summary: Check user authentication status
       description: Check if the current user is authenticated and retrieve their authentication details
       responses:
@@ -136,12 +139,9 @@ paths:
                     type: boolean
                   user:
                     type: object
-                  roles:
-                    type: array
-                    items:
-                      type: string
-                  oauth:
-                    type: object
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/PublicUser'
         '500':
           description: Internal server error
           content:
@@ -152,6 +152,7 @@ paths:
     post:
       tags:
         - Authentication
+      security: []
       summary: User login with username/email and password
       description: Authenticate a user with their credentials (username or email and password)
       requestBody:
@@ -172,6 +173,11 @@ paths:
                   description: User password
               required:
                 - password
+              anyOf:
+                - required:
+                    - username
+                - required:
+                    - email
       responses:
         '204':
           description: User successfully logged in
@@ -218,6 +224,7 @@ paths:
     post:
       tags:
         - Authentication
+      security: []
       summary: User registration
       description: Register a new user with username, email, and password
       requestBody:
@@ -265,6 +272,7 @@ paths:
     get:
       tags:
         - Authentication
+      security: []
       summary: Get OAuth provider endpoints
       description: Get available OAuth provider endpoints for callback, login, link, and unlink operations
       responses:
@@ -290,6 +298,7 @@ paths:
     get:
       tags:
         - Authentication
+      security: []
       summary: Initiate OAuth login
       description: Start OAuth authentication flow for the specified provider
       parameters:
@@ -319,6 +328,7 @@ paths:
     get:
       tags:
         - Authentication
+      security: []
       summary: OAuth callback endpoint
       description: Handle OAuth provider callback after successful authentication
       parameters:
@@ -331,13 +341,45 @@ paths:
           description: OAuth provider name
         - in: query
           name: code
-          required: true
           schema:
             type: string
           description: Authorization code from provider
+        - in: query
+          name: state
+          schema:
+            type: string
+          description: OAuth state value used to validate the callback
+        - in: query
+          name: error
+          schema:
+            type: string
+          description: OAuth provider error code, when authentication fails
+        - in: query
+          name: error_description
+          schema:
+            type: string
+          description: OAuth provider error details, when authentication fails
+        - in: query
+          name: error_uri
+          schema:
+            type: string
+          description: URI with additional provider error information
+        - in: query
+          name: scope
+          schema:
+            type: string
+          description: OAuth scopes granted by the provider
       responses:
         '302':
           description: Redirect to dashboard on success
+        '400':
+          description: Invalid OAuth provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Session initialization or persistence failed
   /auth/provider/link/{provider}:
     get:
       tags:
@@ -367,12 +409,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /auth/provider/unlink/{provider}:
-    get:
+        '500':
+          description: Failed to initialize provider linking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
       tags:
         - Authentication
-      summary: Unlink OAuth account from user
-      description: Remove OAuth provider account from the currently authenticated user
+      summary: Unlink an OAuth account
+      description: Remove a linked provider. The user must retain another authentication method.
       parameters:
         - in: path
           name: provider
@@ -382,14 +429,44 @@ paths:
             enum: [github, discord]
           description: OAuth provider name
       responses:
-        '200':
+        '204':
           description: Provider unlinked successfully
         '400':
-          description: Invalid provider or cannot unlink (no other auth method)
+          description: Invalid provider, provider not linked, or no other authentication method remains
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to unlink provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/provider/unlink/{provider}:
+    get:
+      tags:
+        - Authentication
+      deprecated: true
+      summary: Deprecated OAuth unlink endpoint
+      description: This legacy endpoint no longer unlinks providers. Use DELETE /auth/provider/link/{provider}.
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            enum: [github, discord]
+          description: OAuth provider name
+      responses:
+        '410':
+          description: Provider unlinking moved to DELETE /auth/provider/link/{provider}
         '401':
           description: User not authenticated
           content:
@@ -403,42 +480,48 @@ paths:
       summary: Get all files and directories from the root
       description: List all files and directories from the BASE_DIR with optional sorting and pagination
       parameters:
-        - in: query
-          name: sort
-          schema:
-            type: string
-            enum: [name, size, date, type]
-          description: Field to sort by
-        - in: query
-          name: direction
-          schema:
-            type: string
-            enum: [asc, desc]
-          description: Sort direction
-        - in: query
-          name: limit
-          schema:
-            type: integer
-          description: Maximum number of results (up to PAGINATION_LIMIT)
-        - in: query
-          name: page
-          schema:
-            type: integer
-          description: Page number for pagination
+        - $ref: '#/components/parameters/FileSortName'
+        - $ref: '#/components/parameters/FileSortModified'
+        - $ref: '#/components/parameters/FileSortType'
+        - $ref: '#/components/parameters/FileSortSize'
+        - $ref: '#/components/parameters/FileSortCreated'
+        - $ref: '#/components/parameters/FileListingLimit'
+        - $ref: '#/components/parameters/FileListingPage'
+        - $ref: '#/components/parameters/FileListingCache'
         - in: query
           name: meta
           schema:
-            type: boolean
+            type: string
+            enum: ['true', 'false']
           description: Include extended file metadata (uuid, hash, sidecar)
       responses:
         '200':
           description: List of files and directories
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/File'
+                  oneOf:
+                    - $ref: '#/components/schemas/File'
+                    - $ref: '#/components/schemas/Directory'
+        '400':
+          description: Invalid cache or listing query parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
@@ -462,7 +545,10 @@ paths:
       tags:
         - Files
       summary: Get files from a specific collection
-      description: List files and subdirectories within a specific collection
+      description: List a collection directory or retrieve a file. Directory access requires authentication; individual file access may be public.
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - in: path
           name: collection
@@ -470,21 +556,69 @@ paths:
           schema:
             type: string
           description: Collection name
+        - $ref: '#/components/parameters/FileSortName'
+        - $ref: '#/components/parameters/FileSortModified'
+        - $ref: '#/components/parameters/FileSortType'
+        - $ref: '#/components/parameters/FileSortSize'
+        - $ref: '#/components/parameters/FileSortCreated'
+        - $ref: '#/components/parameters/FileListingLimit'
+        - $ref: '#/components/parameters/FileListingPage'
+        - $ref: '#/components/parameters/FileListingCache'
         - in: query
-          name: sort
+          name: includeMetadata
           schema:
             type: string
-            enum: [name, size, date, type]
-          description: Field to sort by
-        - in: query
-          name: direction
-          schema:
-            type: string
-            enum: [asc, desc]
-          description: Sort direction
+            enum: ['true', 'false']
+          description: Include extended file metadata (uuid, hash, sidecar)
+        - $ref: '#/components/parameters/FileMediaGif'
+        - $ref: '#/components/parameters/FileMediaQuality'
+        - $ref: '#/components/parameters/FileMediaQualityAlias'
+        - $ref: '#/components/parameters/FileMediaKernel'
+        - $ref: '#/components/parameters/FileMediaScale'
+        - $ref: '#/components/parameters/FileMediaScaleAlias'
+        - $ref: '#/components/parameters/FileMediaRaw'
+        - $ref: '#/components/parameters/FileMediaConvert'
       responses:
         '200':
           description: List of files in collection
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/File'
+                    - $ref: '#/components/schemas/Directory'
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/*:
+              schema:
+                type: string
+                format: binary
+            audio/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+            text/html:
+              schema:
+                type: string
         '400':
           description: Invalid path parameters
           content:
@@ -497,12 +631,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Directory access requires authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Resource access is forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to process the requested resource
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/{author}/:
     get:
       tags:
         - Files
       summary: Get files from a specific author within a collection
-      description: List files from a specific author directory within a collection
+      description: List an author directory or retrieve a file. Directory access requires authentication; individual file access may be public.
+      security:
+        - cookieAuth: []
+        - {}
       parameters:
         - in: path
           name: collection
@@ -516,11 +671,217 @@ paths:
           schema:
             type: string
           description: Author/subdirectory name
+        - $ref: '#/components/parameters/FileSortName'
+        - $ref: '#/components/parameters/FileSortModified'
+        - $ref: '#/components/parameters/FileSortType'
+        - $ref: '#/components/parameters/FileSortSize'
+        - $ref: '#/components/parameters/FileSortCreated'
+        - $ref: '#/components/parameters/FileListingLimit'
+        - $ref: '#/components/parameters/FileListingPage'
+        - $ref: '#/components/parameters/FileListingCache'
+        - in: query
+          name: includeMetadata
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Include extended file metadata (uuid, hash, sidecar)
+        - $ref: '#/components/parameters/FileMediaGif'
+        - $ref: '#/components/parameters/FileMediaQuality'
+        - $ref: '#/components/parameters/FileMediaQualityAlias'
+        - $ref: '#/components/parameters/FileMediaKernel'
+        - $ref: '#/components/parameters/FileMediaScale'
+        - $ref: '#/components/parameters/FileMediaScaleAlias'
+        - $ref: '#/components/parameters/FileMediaRaw'
+        - $ref: '#/components/parameters/FileMediaConvert'
       responses:
         '200':
-          description: List of files from author directory
+          description: Directory contents or a file response
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/File'
+                    - $ref: '#/components/schemas/Directory'
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/*:
+              schema:
+                type: string
+                format: binary
+            audio/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+            text/html:
+              schema:
+                type: string
         '404':
           description: Path not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid path, cache, or media query parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Directory access requires authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Resource access is forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to process the requested resource
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '501':
+          description: Requested file operation is not implemented or transcoding is disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /files/{collection}/{author}/{splat}:
+    get:
+      tags:
+        - Files
+      summary: Retrieve a nested file or directory
+      description: Resolve a nested resource beneath an author directory. Directory access requires authentication; individual file access may be public.
+      security:
+        - cookieAuth: []
+        - {}
+      parameters:
+        - in: path
+          name: collection
+          required: true
+          schema:
+            type: string
+          description: Collection name
+        - in: path
+          name: author
+          required: true
+          schema:
+            type: string
+          description: Author or directory name
+        - in: path
+          name: splat
+          required: true
+          schema:
+            type: string
+          description: Remaining path beneath the author directory
+        - $ref: '#/components/parameters/FileSortName'
+        - $ref: '#/components/parameters/FileSortModified'
+        - $ref: '#/components/parameters/FileSortType'
+        - $ref: '#/components/parameters/FileSortSize'
+        - $ref: '#/components/parameters/FileSortCreated'
+        - $ref: '#/components/parameters/FileListingLimit'
+        - $ref: '#/components/parameters/FileListingPage'
+        - $ref: '#/components/parameters/FileListingCache'
+        - in: query
+          name: includeMetadata
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Include extended file metadata for directory listings
+        - $ref: '#/components/parameters/FileMediaGif'
+        - $ref: '#/components/parameters/FileMediaQuality'
+        - $ref: '#/components/parameters/FileMediaQualityAlias'
+        - $ref: '#/components/parameters/FileMediaKernel'
+        - $ref: '#/components/parameters/FileMediaScale'
+        - $ref: '#/components/parameters/FileMediaScaleAlias'
+        - $ref: '#/components/parameters/FileMediaRaw'
+        - $ref: '#/components/parameters/FileMediaConvert'
+      responses:
+        '200':
+          description: Directory listing or requested file content
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/File'
+                    - $ref: '#/components/schemas/Directory'
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/*:
+              schema:
+                type: string
+                format: binary
+            audio/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Invalid path or media query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Resource access is forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Directory access requires authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: File or directory not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to process the requested resource
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '501':
+          description: Requested file operation is not implemented or transcoding is disabled
           content:
             application/json:
               schema:
@@ -541,6 +902,11 @@ paths:
       responses:
         '200':
           description: File content as binary data
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
         '400':
           description: Missing or invalid uuid parameter
           content:
@@ -576,8 +942,14 @@ paths:
         - Downloads
       summary: Download a file using its UUID (POST method)
       description: Downloads a file from the server using the provided UUID via POST body.
+      parameters:
+        - in: query
+          name: uuid
+          schema:
+            type: string
+          description: The UUID of the file to download, if not provided in the body
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -586,11 +958,14 @@ paths:
                 uuid:
                   type: string
                   description: The UUID of the file to download
-              required:
-                - uuid
       responses:
         '200':
           description: File content as binary data
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
         '400':
           description: Missing or invalid uuid parameter
           content:
@@ -696,11 +1071,17 @@ paths:
           required: true
           schema:
             type: string
-            enum: [file, directory, uuid, hash, all]
+            enum: [file, directory]
           description: The type of the entry to retrieve (file or directory)
       responses:
         '200':
           description: File or directory information retrieved successfully
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/File'
+                  - $ref: '#/components/schemas/Directory'
         '400':
           description: Invalid UUID or type parameter
           content:
@@ -860,7 +1241,7 @@ paths:
       tags:
         - Pools
       summary: List all file pools
-      description: Retrieve a paginated list of all file pools for the authenticated user
+      description: Retrieve a paginated list of pools
       parameters:
         - in: query
           name: limit
@@ -973,12 +1354,6 @@ paths:
           schema:
             type: string
           description: Pool UUID
-        - in: query
-          name: includeFiles
-          schema:
-            type: boolean
-            default: false
-          description: Whether to include full file details in the response
       responses:
         '200':
           description: Pool information
@@ -1150,7 +1525,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Pool not found
+          description: Pool not found or the pool has no files
           content:
             application/json:
               schema:
@@ -1182,6 +1557,7 @@ paths:
               properties:
                 files:
                   type: array
+                  minItems: 1
                   items:
                     type: string
                   description: Array of file UUIDs to add to the pool (required)
@@ -1372,6 +1748,7 @@ paths:
     get:
       tags:
         - Health
+      security: []
       summary: Health check endpoint
       description: Check the health status of the API
       responses:
@@ -1383,10 +1760,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
+    put:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
+    patch:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
+    delete:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
+    head:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
+    options:
+      tags:
+        - Health
+      security: []
+      summary: Health check endpoint
+      responses:
+        '204':
+          description: API is healthy
   /user/:
     get:
       tags:
         - User
+      security: []
       summary: Get user API information
       description: Get current authenticated user information and available user endpoints
       responses:
@@ -1399,12 +1825,13 @@ paths:
                 properties:
                   user:
                     type: object
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/PublicUser'
                   urls:
                     type: object
                     properties:
                       announcements:
-                        type: string
-                      tasks:
                         type: string
                       dashboard:
                         type: string
@@ -1425,7 +1852,7 @@ paths:
                 type: object
                 properties:
                   color:
-                    type: string
+                    $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
           content:
@@ -1467,7 +1894,7 @@ paths:
                 type: object
                 properties:
                   color:
-                    type: string
+                    $ref: '#/components/schemas/UserColor'
         '400':
           description: Invalid color value provided
           content:
@@ -1501,7 +1928,7 @@ paths:
                 type: object
                 properties:
                   color:
-                    type: string
+                    $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
           content:
@@ -1550,7 +1977,7 @@ paths:
                   oauth:
                     type: object
                   color:
-                    type: string
+                    $ref: '#/components/schemas/UserColor'
                   sessions:
                     type: array
                     items:
@@ -1558,7 +1985,13 @@ paths:
                       properties:
                         uuid:
                           type: string
+                        created:
+                          type: string
+                          format: date-time
                         modified:
+                          type: string
+                          format: date-time
+                        expires:
                           type: string
                           format: date-time
                         ip:
@@ -1601,7 +2034,13 @@ paths:
                   properties:
                     uuid:
                       type: string
+                    created:
+                      type: string
+                      format: date-time
                     modified:
+                      type: string
+                      format: date-time
+                    expires:
                       type: string
                       format: date-time
                     ip:
@@ -1642,6 +2081,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
@@ -1658,6 +2103,7 @@ paths:
     get:
       tags:
         - User
+      security: []
       summary: Retrieve public announcements
       description: Get a list of announcements for all users, sorted by creation date
       responses:
@@ -1768,8 +2214,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items: {}
+                type: object
         '401':
           description: User not authorized as admin
           content:
@@ -1814,11 +2259,6 @@ paths:
           schema:
             type: string
       responses:
-        '200':
-          description: Administrative task
-          content:
-            application/json:
-              schema: {}
         '401':
           description: User not authorized as admin
           content:
@@ -1826,7 +2266,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Task not found
+          description: Task not found (the current handler has no task records)
           content:
             application/json:
               schema:
@@ -1949,6 +2389,13 @@ paths:
       responses:
         '200':
           description: List of roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  enum: [admin, moderator, user, visitor, banned]
   /admin/tags:
     get:
       tags:
@@ -1974,8 +2421,12 @@ paths:
           schema:
             type: string
       responses:
-        '201':
-          description: Tag created successfully
+        '501':
+          description: Tag creation is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     put:
       tags:
         - Admin
@@ -2079,10 +2530,17 @@ paths:
       tags:
         - Admin
       summary: Purge server caches
-      description: Clear all server caches (not yet implemented)
+      description: Clear the server caches
       responses:
         '201':
           description: Caches purged successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
   /admin/announcements:
     get:
       tags:
@@ -2092,6 +2550,15 @@ paths:
       responses:
         '200':
           description: List of announcements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  announcements:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Announcement'
     post:
       tags:
         - Admin
@@ -2114,7 +2581,7 @@ paths:
               required:
                 - title
       responses:
-        '201':
+        '204':
           description: Announcement created successfully
         '400':
           description: Title is required
@@ -2166,6 +2633,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error updating announcement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       tags:
         - Admin
@@ -2199,8 +2672,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error deleting announcement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
+  parameters:
+    FileSortName:
+      in: query
+      name: name
+      schema:
+        type: string
+        enum: [asc, desc]
+      description: Sort by name
+    FileSortModified:
+      in: query
+      name: modified
+      schema:
+        type: string
+        enum: [asc, desc]
+      description: Sort by modification date
+    FileSortType:
+      in: query
+      name: type
+      schema:
+        type: string
+        enum: [asc, desc]
+      description: Sort by file type
+    FileSortSize:
+      in: query
+      name: size
+      schema:
+        type: string
+        enum: [asc, desc]
+      description: Sort by file size
+    FileSortCreated:
+      in: query
+      name: created
+      schema:
+        type: string
+        enum: [asc, desc]
+      description: Sort by creation date
+    FileListingLimit:
+      in: query
+      name: limit
+      schema:
+        type: integer
+      description: Maximum number of results (up to PAGINATION_LIMIT)
+    FileListingPage:
+      in: query
+      name: page
+      schema:
+        type: integer
+      description: Page number for pagination
+    FileListingCache:
+      in: query
+      name: cache
+      schema:
+        type: string
+        enum: ['true', 'false']
+      description: Enable or bypass the listing cache
+    FileMediaGif:
+      in: query
+      name: gif
+      schema:
+        type: string
+        enum: ['true', 'false']
+      description: Convert a supported image to GIF
+    FileMediaQuality:
+      in: query
+      name: quality
+      schema:
+        type: string
+        enum: ['0', '1', '2', '3']
+      description: Image output quality preset
+    FileMediaQualityAlias:
+      in: query
+      name: q
+      schema:
+        type: string
+        enum: ['0', '1', '2', '3']
+      description: Alias for quality
+    FileMediaKernel:
+      in: query
+      name: kernel
+      schema:
+        type: string
+        enum:
+          [
+            nearest,
+            cubic,
+            linear,
+            mitchell,
+            lanczos2,
+            lanczos3,
+            mks2013,
+            mks2021,
+          ]
+      description: Image resizing kernel
+    FileMediaScale:
+      in: query
+      name: scale
+      schema:
+        type: number
+      description: Image resize scale percentage
+    FileMediaScaleAlias:
+      in: query
+      name: x
+      schema:
+        type: number
+      description: Alias for scale
+    FileMediaRaw:
+      in: query
+      name: raw
+      allowEmptyValue: true
+      schema:
+        type: string
+        enum: ['', 'true', 'false']
+      description: Return the original image without transformations
+    FileMediaConvert:
+      in: query
+      name: convert
+      schema:
+        type: string
+      description: Convert supported audio or video to a supported codec/container
   schemas:
+    UserColor:
+      type: object
+      properties:
+        hue:
+          type: integer
+          nullable: true
+        lightness:
+          type: number
+          nullable: true
+        enabled:
+          type: boolean
+          nullable: true
+    PublicUser:
+      type: object
+      properties:
+        uuid:
+          type: string
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
     User:
       type: object
       properties:
@@ -2226,6 +2849,8 @@ components:
           type: array
           items:
             type: object
+        color:
+          $ref: '#/components/schemas/UserColor'
     File:
       type: object
       properties:
@@ -2239,8 +2864,20 @@ components:
           type: string
         size:
           type: number
+          nullable: true
         mime:
           type: string
+          nullable: true
+        path:
+          type: string
+        url:
+          type: string
+        hash:
+          type: string
+          nullable: true
+        sidecar:
+          type: object
+          nullable: true
         paths:
           type: object
           properties:
@@ -2273,6 +2910,11 @@ components:
           type: string
         size:
           type: number
+          nullable: true
+        path:
+          type: string
+        url:
+          type: string
         paths:
           type: object
         collection:

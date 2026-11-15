@@ -2,12 +2,10 @@ FROM node:24-trixie-slim
 
 WORKDIR /app
 
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl \
-  && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends curl -y && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 COPY --chown=node:node . .
 RUN mkdir -p /data && chown node:node /data
