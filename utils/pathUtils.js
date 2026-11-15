@@ -65,12 +65,14 @@ const sanitizePathComponent = (input) => {
 }
 
 /**
- * @param {string | null | undefined} rawPath
+ * @param {string | string[] | null | undefined} rawPath
  * @returns {string[] | null}
  */
 const sanitizePathSegments = (rawPath) => {
   if (!rawPath) return null
-  const parts = String(rawPath).split('/').filter(Boolean)
+  const parts = (Array.isArray(rawPath) ? rawPath : [rawPath])
+    .flatMap((segment) => String(segment).split('/'))
+    .filter(Boolean)
   const sanitized = parts.map(sanitizePathComponent)
   if (sanitized.some((component) => component == null)) return null
   return /** @type {string[]} */ (sanitized)
@@ -139,7 +141,7 @@ const normalizeAndEncodePath = (pathStr) => {
 }
 
 /**
- * @param {{collection?: string, author?: string, splat?: string}} params
+ * @param {{collection?: string, author?: string, splat?: string | string[]}} params
  * @returns {{
  *   collection: string | null,
  *   author: string | null,

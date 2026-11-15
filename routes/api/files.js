@@ -300,9 +300,9 @@ router.get(
 router.get(
   [
     '/:collection',
-    '/:collection/*splat',
-    '/:collection/:author',
     '/:collection/:author/*splat',
+    '/:collection/:author',
+    '/:collection/*splat',
   ],
   cacheControl('privateShort'),
   async (req, res) => {
