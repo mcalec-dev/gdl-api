@@ -1,10 +1,18 @@
 const log = require('../logHandler')
 const { cacheGetManyJson, cacheSetManyJson } = require('../db/bulkCache.js')
+const { redisDel } = require('../db/redisClient')
+const { REDIS_URL } = /** @type {any} */ (require('../../config'))
 const File = require('../../models/File')
 
 /** @param {string} relativePath */
 function getFileMetadataCacheKey(relativePath) {
   return `filemeta:${relativePath}`
+}
+
+/** @param {string} relativePath */
+async function invalidateFileMetadataCache(relativePath) {
+  if (!relativePath) return
+  await redisDel(getFileMetadataCacheKey(relativePath), REDIS_URL)
 }
 
 /**
@@ -35,6 +43,7 @@ async function getCachedFileMetadata(relativePaths) {
         uuid: parsed.uuid || null,
         hash: parsed.hash || null,
         sidecar: parsed.sidecar || null,
+        mime: parsed.mime || null,
       }
     })
     return { metadataMap, missingPaths }
@@ -62,6 +71,7 @@ async function setCachedFileMetadata(metadataMap) {
         uuid: value?.uuid || null,
         hash: value?.hash || null,
         sidecar: value?.sidecar || null,
+        mime: value?.mime || null,
       }
     })
     await cacheSetManyJson(cacheEntries)
@@ -100,7 +110,7 @@ async function batchFetchFileMetadata(relativePaths, options = {}) {
     if (missingPaths.length > 0) {
       const files = await File.find(
         { 'paths.relative': { $in: missingPaths } },
-        { 'paths.relative': 1, uuid: 1, hash: 1, sidecar: 1 }
+        { 'paths.relative': 1, uuid: 1, hash: 1, sidecar: 1, mime: 1 }
       ).lean()
       const dbMetadataMap = /** @type {Record<string, any>} */ ({})
       files.forEach((/** @type {any} */ file) => {
@@ -109,6 +119,7 @@ async function batchFetchFileMetadata(relativePaths, options = {}) {
             uuid: file.uuid,
             hash: file.hash,
             sidecar: file.sidecar || null,
+            mime: file.mime || null,
           }
         }
       })
@@ -130,6 +141,7 @@ async function batchFetchFileMetadata(relativePaths, options = {}) {
 
 module.exports = {
   getFileMetadataCacheKey,
+  invalidateFileMetadataCache,
   getCachedFileMetadata,
   setCachedFileMetadata,
   batchFetchFileMetadata,

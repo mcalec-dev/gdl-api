@@ -44,11 +44,39 @@ function extractCacheId(filter) {
   const idCandidates = ['_id', 'id', 'uuid']
   for (const key of idCandidates) {
     const value = extractValue(filter[key])
+    if (
+      value !== null &&
+      value !== undefined &&
+      typeof value === 'object' &&
+      typeof value.toHexString === 'function'
+    ) {
+      return value.toHexString()
+    }
     if (value !== null && value !== undefined && typeof value !== 'object') {
       return value
     }
   }
   return null
+}
+
+/** @param {any} value @returns {(string | number)[]} */
+function extractCacheIds(value) {
+  if (!value || typeof value !== 'object') return []
+  /** @type {(string | number)[]} */
+  const ids = []
+  for (const key of ['_id', 'id', 'uuid']) {
+    let id = extractValue(value[key])
+    if (id && typeof id === 'object' && typeof id.toHexString === 'function') {
+      id = id.toHexString()
+    }
+    if (
+      (typeof id === 'string' || typeof id === 'number') &&
+      !ids.includes(id)
+    ) {
+      ids.push(id)
+    }
+  }
+  return ids
 }
 
 /** @param {any} doc @returns {any} */
@@ -68,9 +96,11 @@ function toPlainDocument(doc) {
 
 /** @param {string} collection @param {any} filter @param {string | null | undefined} redisUrl */
 async function invalidateFromFilter(collection, filter, redisUrl) {
-  const id = extractCacheId(filter)
-  if (id) {
-    await redisDel(getCacheKey(collection, id), redisUrl)
+  const ids = extractCacheIds(filter)
+  if (ids.length > 0) {
+    await Promise.all(
+      ids.map((id) => redisDel(getCacheKey(collection, id), redisUrl))
+    )
     return
   }
   await redisDeleteCollectionKeys(collection, redisUrl)
@@ -79,13 +109,17 @@ async function invalidateFromFilter(collection, filter, redisUrl) {
 /** @param {string} collection @param {any} doc @param {string | null | undefined} redisUrl @param {number | null | undefined} ttlSeconds */
 async function writeDocToCache(collection, doc, redisUrl, ttlSeconds) {
   if (!doc || typeof doc !== 'object') return
-  const id = doc._id || doc.id || doc.uuid
-  if (!id) return
-  await redisSet(
-    getCacheKey(collection, id),
-    toPlainDocument(doc),
-    redisUrl,
-    ttlSeconds
+  const ids = extractCacheIds(doc)
+  if (ids.length === 0) return
+  await Promise.all(
+    ids.map((id) =>
+      redisSet(
+        getCacheKey(collection, id),
+        toPlainDocument(doc),
+        redisUrl,
+        ttlSeconds
+      )
+    )
   )
 }
 
@@ -129,6 +163,7 @@ module.exports = {
   getCacheKey,
   extractValue,
   extractCacheId,
+  extractCacheIds,
   toPlainDocument,
   invalidateFromFilter,
   writeDocToCache,

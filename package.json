@@ -1,6 +1,6 @@
 {
   "name": "gdl-api",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "description": "gdl-api express server",
   "author": "McAlec",
   "keywords": [
@@ -13,7 +13,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "npm run build && nodemon .",
-    "start": "npm run build && node server.js",
+    "start": "node server.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format:check": "prettier . --check --config .prettierrc",

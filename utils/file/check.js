@@ -11,6 +11,8 @@ const { readSidecarFile } = require('./sidecar')
 const log = require('../logHandler')
 const { spawnFfprobe } = require('../ffmpeg/ffprobe')
 const config = /** @type {any} */ (require('../../config'))
+const { invalidateFileMetadataCache } = require('./metadataCache')
+const { invalidatePaginationCache } = require('./paginationCache')
 
 const { BASE_DIR, BASE_PATH } = config
 
@@ -94,13 +96,15 @@ function checkMediaIntegrity(filePath) {
 
 /**
  * @param {string} localPath
+ * @param {any} [knownRecord]
  * @returns {Promise<{ found: boolean, updated: boolean, valid: boolean | null }>}
  */
-async function checkFileRecord(localPath) {
+async function checkFileRecord(localPath, knownRecord = null) {
   if (typeof localPath !== 'string' || !localPath) {
     return { found: false, updated: false, valid: null }
   }
-  const record = await File.findOne({ 'paths.local': localPath })
+  const record =
+    knownRecord || (await File.findOne({ 'paths.local': localPath }))
   if (!record) return { found: false, updated: false, valid: null }
   let stats
   try {
@@ -189,20 +193,26 @@ async function checkFileRecord(localPath) {
       ...(unset ? { $unset: unset } : {}),
     }
   )
+  await Promise.all([
+    invalidateFileMetadataCache(relativePath),
+    invalidatePaginationCache(path.dirname(localPath)),
+  ])
   return { found: true, updated: true, valid }
 }
 
 /** @returns {Promise<{ checked: number, updated: number, invalid: number }>} */
 async function checkAllFileRecords() {
-  const records = await File.find({}, { paths: 1 }).lean()
+  const cursor = File.find({}).cursor()
+  let checked = 0
   let updated = 0
   let invalid = 0
-  for (const record of records) {
-    const result = await checkFileRecord(record.paths?.local || '')
+  for await (const record of cursor) {
+    const result = await checkFileRecord(record.paths?.local || '', record)
+    checked++
     if (result.updated) updated++
     if (result.valid === false) invalid++
   }
-  return { checked: records.length, updated, invalid }
+  return { checked, updated, invalid }
 }
 
 module.exports = { checkFileRecord, checkAllFileRecords }

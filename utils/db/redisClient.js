@@ -115,14 +115,14 @@ async function redisDel(key, redisUrl) {
   }
 }
 
-/** @param {string} collection @param {string | null | undefined} redisUrl */
-async function redisDeleteCollectionKeys(collection, redisUrl) {
+/** @param {string} pattern @param {string | null | undefined} redisUrl */
+async function redisDeletePattern(pattern, redisUrl) {
   try {
     await withRedisClient(
       redisUrl,
       async (client) => {
         for await (const scanPage of client.scanIterator({
-          MATCH: `${collection}:*`,
+          MATCH: pattern,
         })) {
           if (Array.isArray(scanPage)) {
             if (scanPage.length > 0) {
@@ -138,12 +138,14 @@ async function redisDeleteCollectionKeys(collection, redisUrl) {
       undefined
     )
   } catch (/** @type {any} */ error) {
-    log.warn(
-      `Redis collection invalidation failed for ${collection}:`,
-      error?.message
-    )
+    log.warn(`Redis key invalidation failed for ${pattern}:`, error?.message)
     return
   }
+}
+
+/** @param {string} collection @param {string | null | undefined} redisUrl */
+async function redisDeleteCollectionKeys(collection, redisUrl) {
+  return redisDeletePattern(`${collection}:*`, redisUrl)
 }
 
 module.exports = {
@@ -153,5 +155,6 @@ module.exports = {
   redisGet,
   redisSet,
   redisDel,
+  redisDeletePattern,
   redisDeleteCollectionKeys,
 }

@@ -17,14 +17,25 @@ const {
   ensureFileNameIndexAllowsDuplicates,
   upsertDirectoryEntry,
   upsertFileEntry,
+  getExistingFileEntry,
+  isFileUnchanged,
+  isValidFileHash,
+  isFileHashPending,
+  withHashPending,
 } = require('./upsert')
 
 /**
  * @param {string} dirPath
  * @param {string} [relativePath]
  * @param {number} [depth]
+ * @param {{ forceRescan?: boolean, forceRehash?: boolean }} [options]
  */
-async function scanAndSyncDirectory(dirPath, relativePath = '', depth = 0) {
+async function scanAndSyncDirectory(
+  dirPath,
+  relativePath = '',
+  depth = 0,
+  options = {}
+) {
   try {
     const entries = await fs.readdir(dirPath, { withFileTypes: true })
     const dirStats = { created: 0, updated: 0 }
@@ -75,11 +86,12 @@ async function scanAndSyncDirectory(dirPath, relativePath = '', depth = 0) {
           modified: mtime,
         })
         if (upsertResult.isNew) dirStats.created++
-        else dirStats.updated++
+        else if (upsertResult.updated) dirStats.updated++
         const nestedStats = await scanAndSyncDirectory(
           entryPath,
           entryRelativePath,
-          depth + 1
+          depth + 1,
+          options
         )
         dirStats.created += nestedStats.created
         dirStats.updated += nestedStats.updated
@@ -93,23 +105,70 @@ async function scanAndSyncDirectory(dirPath, relativePath = '', depth = 0) {
           skipStats.disallowed++
           continue
         }
+        if (!paths?.relative) continue
+        const existing = await getExistingFileEntry(paths.relative)
+        const unchanged = Boolean(existing && isFileUnchanged(existing, stats))
+        const imageFile = isImageFile(entryPath)
+        const hasMetaObject =
+          existing?.meta &&
+          typeof existing.meta === 'object' &&
+          !Array.isArray(existing.meta)
+        const hasImageMetadata =
+          hasMetaObject &&
+          Object.keys(existing.meta).some((key) => key !== '__gdlHashPending')
+        const needsMime =
+          !existing || !unchanged || options.forceRescan || !existing?.mime
+        const needsMetadata =
+          !existing ||
+          !unchanged ||
+          options.forceRescan ||
+          !hasMetaObject ||
+          (imageFile && !hasImageMetadata)
+        if (
+          unchanged &&
+          isValidFileHash(existing?.hash) &&
+          !isFileHashPending(existing) &&
+          !needsMime &&
+          !needsMetadata &&
+          !options.forceRescan &&
+          !options.forceRehash
+        )
+          continue
         let metadata = /** @type {any} */ ({})
-        if (isImageFile(entryPath)) {
+        if (existing && unchanged && !options.forceRescan) {
+          metadata = existing.meta || {}
+        }
+        if (needsMetadata && imageFile) {
           metadata = await getImageMeta(entryPath)
-        } else {
-          metadata = {}
         }
-        let hash = null
-        try {
-          hash = await calculateFileHash(entryPath)
-        } catch (/** @type {any} */ error) {
-          log.error('Error calculating file hash in scanAndSyncDirectory:', {
-            path: entryRelativePath,
-            error: error.message,
-          })
+        let hash =
+          existing &&
+          unchanged &&
+          !options.forceRehash &&
+          !isFileHashPending(existing) &&
+          isValidFileHash(existing.hash)
+            ? existing.hash
+            : null
+        const needsHash =
+          !existing ||
+          !unchanged ||
+          !isValidFileHash(existing?.hash) ||
+          isFileHashPending(existing) ||
+          options.forceRehash === true
+        if (needsHash) {
+          try {
+            hash = await calculateFileHash(entryPath)
+          } catch (/** @type {any} */ error) {
+            log.error('Error calculating file hash in scanAndSyncDirectory:', {
+              path: entryRelativePath,
+              error: error.message,
+            })
+          }
         }
+        const hashVerified = isValidFileHash(hash)
+        metadata = withHashPending(metadata, needsHash && !hashVerified)
         const { collection, author } = deriveCollectionAuthor(entryRelativePath)
-        const mime = await getFileMime(entryPath)
+        const mime = needsMime ? await getFileMime(entryPath) : existing.mime
         const sidecar = await readSidecarFile(entryPath)
         const upsertResult = await upsertFileEntry(
           {
@@ -117,19 +176,27 @@ async function scanAndSyncDirectory(dirPath, relativePath = '', depth = 0) {
             paths,
             author,
             collection,
-            size: getStoredSize(stats, false),
+            size:
+              existing && !hashVerified
+                ? existing.size
+                : getStoredSize(stats, false),
             type: 'file',
             created: ctime,
-            modified: mtime,
+            modified: existing && !hashVerified ? existing.modified : mtime,
             mime,
             meta: metadata,
             hash,
             sidecar,
           },
-          true
+          true,
+          {
+            existing,
+            skipHash: true,
+            replaceHash: needsHash && hashVerified,
+          }
         )
         if (upsertResult?.isNew) fileStats.created++
-        else if (upsertResult) fileStats.updated++
+        else if (upsertResult?.updated) fileStats.updated++
       }
     }
     return { ...dirStats, files: fileStats, skipped: skipStats }
@@ -139,14 +206,15 @@ async function scanAndSyncDirectory(dirPath, relativePath = '', depth = 0) {
   }
 }
 
-async function syncAllFilesToDatabase() {
+/** @param {{ forceRescan?: boolean, forceRehash?: boolean }} [options] */
+async function syncAllFilesToDatabase(options = {}) {
   try {
     log.debug('Syncing database...')
     const stats = await fs.stat(BASE_DIR)
     if (!stats.isDirectory()) {
       throw new Error(`${BASE_DIR} is not a directory`)
     }
-    const dirStats = await scanAndSyncDirectory(BASE_DIR, '')
+    const dirStats = await scanAndSyncDirectory(BASE_DIR, '', 0, options)
     log.info(`Created ${dirStats.files.created} file entries`)
     log.info(`Updated ${dirStats.files.updated} file entries`)
     log.info(`Created ${dirStats.created} directory entries`)
@@ -169,11 +237,12 @@ async function syncAllFilesToDatabase() {
   }
 }
 
-async function initializeDatabaseSync() {
+/** @param {{ forceRescan?: boolean, forceRehash?: boolean }} [options] */
+async function initializeDatabaseSync(options = {}) {
   try {
     log.debug('Initializing database sync...')
     await ensureFileNameIndexAllowsDuplicates()
-    await syncAllFilesToDatabase()
+    await syncAllFilesToDatabase(options)
   } catch (error) {
     log.error('Failed to initialize database sync:', error)
   }
@@ -190,12 +259,6 @@ async function createDbEntriesForContents(items, parentPath = '') {
       const relPath = parentPath ? `${parentPath}/${item.name}` : item.name
       const paths = buildPaths(BASE_DIR, relPath, BASE_PATH)
       const localPath = paths?.local ?? ''
-      let metadata = /** @type {any} */ ({})
-      if (isImageFile(localPath)) {
-        metadata = await getImageMeta(localPath)
-      } else {
-        metadata = {}
-      }
       if (item.type === 'directory') {
         const { collection, author } = deriveCollectionAuthor(relPath)
         const upsertResult = await upsertDirectoryEntry({
@@ -209,7 +272,7 @@ async function createDbEntriesForContents(items, parentPath = '') {
           modified: item.modified || null,
         })
         if (upsertResult.isNew) dirStats.created++
-        else dirStats.updated++
+        else if (upsertResult.updated) dirStats.updated++
         if (item.contents) {
           const nestedStats = await createDbEntriesForContents(
             item.contents,
@@ -223,32 +286,82 @@ async function createDbEntriesForContents(items, parentPath = '') {
         if (isSidecarFile(item.name)) {
           continue
         }
-        let hash = null
+        if (!paths?.relative) continue
+        const existing = await getExistingFileEntry(paths.relative)
+        let stats = null
         try {
-          hash = await calculateFileHash(localPath)
-        } catch (/** @type {any} */ error) {
-          log.error(
-            'Error calculating file hash in createDbEntriesForContents:',
-            {
-              path: relPath,
-              error: error.message,
-            }
-          )
+          stats = await fs.stat(localPath)
+        } catch {
+          stats = null
         }
-        await upsertFileEntry({
-          name: item.name,
-          paths,
-          mime: item.mime || null,
-          size: getStoredItemSize(item, false),
-          type: item.type || null,
-          collection: item.collection || null,
-          author: item.author || null,
-          created: item.created || null,
-          modified: item.modified || null,
-          hash,
-          meta: { ...metadata },
-          sidecar: await readSidecarFile(localPath),
-        })
+        const unchanged = Boolean(
+          existing && stats && isFileUnchanged(existing, stats)
+        )
+        const imageFile = isImageFile(localPath)
+        const hasMetaObject =
+          existing?.meta &&
+          typeof existing.meta === 'object' &&
+          !Array.isArray(existing.meta)
+        const hasImageMetadata =
+          hasMetaObject &&
+          Object.keys(existing.meta).some((key) => key !== '__gdlHashPending')
+        const needsMetadata =
+          !existing ||
+          !unchanged ||
+          !hasMetaObject ||
+          (imageFile && !hasImageMetadata)
+        const metadata = existing && unchanged ? existing.meta || {} : {}
+        const refreshedMetadata =
+          needsMetadata && imageFile ? await getImageMeta(localPath) : metadata
+        let hash =
+          unchanged &&
+          !isFileHashPending(existing) &&
+          isValidFileHash(existing?.hash)
+            ? existing?.hash
+            : null
+        const needsHash =
+          !existing ||
+          !unchanged ||
+          !isValidFileHash(existing?.hash) ||
+          isFileHashPending(existing)
+        if (needsHash && stats) hash = await calculateFileHash(localPath)
+        const hashVerified = isValidFileHash(hash)
+        const fileMetadata = withHashPending(
+          refreshedMetadata,
+          needsHash && !hashVerified
+        )
+        await upsertFileEntry(
+          {
+            name: item.name,
+            paths,
+            mime:
+              item.mime ||
+              (unchanged && existing?.mime
+                ? existing.mime
+                : await getFileMime(localPath)),
+            size:
+              existing && !hashVerified
+                ? existing.size
+                : getStoredItemSize(item, false),
+            type: item.type || null,
+            collection: item.collection || null,
+            author: item.author || null,
+            created: item.created || null,
+            modified:
+              existing && !hashVerified
+                ? existing.modified
+                : item.modified || null,
+            hash,
+            meta: fileMetadata,
+            sidecar: await readSidecarFile(localPath),
+          },
+          false,
+          {
+            existing,
+            skipHash: true,
+            replaceHash: needsHash && hashVerified,
+          }
+        )
       }
     }
     return dirStats

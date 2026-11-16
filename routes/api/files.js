@@ -4,18 +4,14 @@ const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
-const {
-  BASE_DIR,
-  PAGINATION_LIMIT,
-  UPSERT_ON_ACCESS,
-  TRANSCODE_VIDEO,
-  TRANSCODE_AUDIO,
-} = /** @type {any} */ (require('../../config'))
+const { BASE_DIR, PAGINATION_LIMIT, TRANSCODE_VIDEO, TRANSCODE_AUDIO } =
+  /** @type {any} */ (require('../../config'))
 const {
   isExcluded,
   sortContents,
   parseSortQuery,
   formatListingEntry,
+  mapWithConcurrency,
 } = require('../../utils/file/listing.js')
 const {
   isDocFile,
@@ -42,8 +38,6 @@ const {
   getCachedPaginationResult,
   setCachedPaginationResult,
 } = require('../../utils/file/paginationCache.js')
-const { createDbEntriesForContents } = require('../../utils/file/sync.js')
-const { checkFileRecord } = require('../../utils/file/check.js')
 const { safePath, validateRequestParams } = require('../../utils/pathUtils')
 const { resizeImage } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
@@ -221,7 +215,6 @@ router.get(
       try {
         entries = await fs.readdir(normalizedDir, { withFileTypes: true })
         log.debug(`Found ${entries.length} entries in root directory`)
-        await maybeUpsertAccessed(normalizedDir, true)
       } catch (error) {
         log.error('Failed to read root directory:', error)
         return sendResponse(res, 500)
@@ -235,8 +228,9 @@ router.get(
           useCache: cacheMode.useCache,
         })
       }
-      const results = await Promise.all(
-        entries.map((entry) =>
+      const results = await mapWithConcurrency(
+        entries,
+        (entry) =>
           formatListingEntry(
             entry,
             normalizedDir,
@@ -244,8 +238,8 @@ router.get(
             req,
             false,
             metadataMap
-          )
-        )
+          ),
+        8
       )
       const filteredResults = results.filter(Boolean)
       const files = filteredResults.filter(
@@ -259,18 +253,6 @@ router.get(
         const start = (page - 1) * limit
         paginatedFiltered = sortedFiltered.slice(start, start + limit)
         paginatedFiles = sortedFiles.slice(start, start + limit)
-      }
-      const entriesToSync = hasPagination
-        ? req.user
-          ? paginatedFiltered
-          : paginatedFiles
-        : req.user
-          ? filteredResults
-          : sortedFiles
-      try {
-        await createDbEntriesForContents(entriesToSync, '')
-      } catch (syncError) {
-        log.error('Error syncing entries to database:', syncError)
       }
       const responseData = req.user ? paginatedFiltered : paginatedFiles
       if (hasPagination) {
@@ -375,9 +357,6 @@ router.get(
       try {
         entries = await fs.readdir(realPath, { withFileTypes: true })
         log.debug(`Found ${entries.length} entries in directory`)
-        if (UPSERT_ON_ACCESS !== 'file') {
-          await maybeUpsertAccessed(realPath, true)
-        }
       } catch (error) {
         log.error(error)
         return sendResponse(res, 500)
@@ -430,8 +409,9 @@ router.get(
           useCache: cacheMode.useCache,
         })
       }
-      const formattedContents = await Promise.all(
-        entries.map((entry) =>
+      const formattedContents = await mapWithConcurrency(
+        entries,
+        (entry) =>
           formatListingEntry(
             entry,
             realPath,
@@ -439,8 +419,8 @@ router.get(
             req,
             true,
             metadataMap
-          )
-        )
+          ),
+        8
       )
       const validContents = formattedContents.filter(Boolean)
       const sorted = sortContents(validContents, sortBy, direction)
@@ -448,20 +428,6 @@ router.get(
       if (hasPagination) {
         const start = (page - 1) * limit
         paginated = sorted.slice(start, start + limit)
-      }
-      try {
-        const entriesToSyncBase = hasPagination ? paginated : validContents
-        if (entriesToSyncBase.length) {
-          const entriesToSync =
-            UPSERT_ON_ACCESS === 'file'
-              ? entriesToSyncBase.filter((entry) => entry.type === 'file')
-              : entriesToSyncBase
-          if (entriesToSync.length) {
-            await createDbEntriesForContents(entriesToSync, relativePath)
-          }
-        }
-      } catch (syncError) {
-        log.error('Error syncing directory entries to database:', syncError)
       }
       if (hasPagination) {
         setPaginationHeaders(res, sorted.length, page, limit)
@@ -481,11 +447,6 @@ router.get(
       if (checkETag(req, res, listingETag(paginated))) return
       return sendResponse(res, 200).json(paginated)
     } else {
-      try {
-        await checkFileRecord(realPath)
-      } catch (error) {
-        log.error('Error checking file record:', error)
-      }
       if (isImageFile(realPath) === true) {
         try {
           const gifParam = req.query.gif
@@ -545,6 +506,15 @@ router.get(
           }
           if (rawParam) {
             log.debug('Returning raw file without modifications')
+            await maybeUpsertAccessed(realPath, false)
+            return res.sendFile(realPath)
+          }
+          if (
+            (!scale || scale === 100) &&
+            !kernel &&
+            !quality &&
+            !shouldConvertToGif
+          ) {
             await maybeUpsertAccessed(realPath, false)
             return res.sendFile(realPath)
           }

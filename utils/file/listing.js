@@ -156,6 +156,28 @@ function parseSortQuery(query) {
 }
 
 /**
+ * @template T, R
+ * @param {T[]} items
+ * @param {(item: T, index: number) => Promise<R>} mapper
+ * @param {number} [concurrency]
+ * @returns {Promise<R[]>}
+ */
+async function mapWithConcurrency(items, mapper, concurrency = 8) {
+  const results = new Array(items.length)
+  let nextIndex = 0
+  const workerCount = Math.min(items.length, Math.max(1, concurrency))
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const index = nextIndex++
+        results[index] = await mapper(items[index], index)
+      }
+    })
+  )
+  return results
+}
+
+/**
  * @param {import('fs').Dirent} entry
  * @param {string} baseDir
  * @param {string} normalizedDir
@@ -208,10 +230,12 @@ async function formatListingEntry(
     let fileUuid = null
     let fileHash = null
     let fileSidecar = null
+    let fileMime = null
     if (!entry.isDirectory() && fileMetadataMap) {
       fileUuid = fileMetadataMap[relativePath]?.uuid || null
       fileHash = fileMetadataMap[relativePath]?.hash || null
       fileSidecar = fileMetadataMap[relativePath]?.sidecar || null
+      fileMime = fileMetadataMap[relativePath]?.mime || null
     }
     const result = /** @type {{
       name: string,
@@ -242,7 +266,7 @@ async function formatListingEntry(
         : { uuid: fileUuid, hash: fileHash, sidecar: fileSidecar }),
     })
     if (includeMime && !entry.isDirectory()) {
-      result.mime = await getFileMime(entryPath)
+      result.mime = fileMime || (await getFileMime(entryPath))
     }
     return result
   } catch (error) {
@@ -258,6 +282,7 @@ module.exports = {
   getStoredItemSize,
   sortContents,
   parseSortQuery,
+  mapWithConcurrency,
   formatListingEntry,
   isExcluded,
 }

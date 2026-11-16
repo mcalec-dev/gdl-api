@@ -47,7 +47,7 @@ async function getFileMime(file) {
     let handle
     try {
       handle = await fs.open(file, 'r')
-      const buffer = Buffer.alloc(4100)
+      const buffer = Buffer.allocUnsafe(4100)
       const { bytesRead } = await handle.read(buffer, 0, 4100, 0)
       header = bytesRead > 0 ? buffer.subarray(0, bytesRead) : null
     } catch {

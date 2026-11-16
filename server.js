@@ -1,7 +1,6 @@
 const express = require('express')
 const session = require('express-session')
 const { isbot } = require('isbot')
-const { processFiles } = require('./utils/minify')
 const { setReqVars } = require('./utils/requestUtils')
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
 const app = express()
@@ -439,9 +438,6 @@ async function main() {
       log.info(`Server is running in ${NODE_ENV} mode`)
       void banner().catch((error) => {
         log.error('Failed to display banner:', error)
-      })
-      void processFiles().catch((error) => {
-        log.error('Failed to process files:', error)
       })
       void startCron().catch((error) => {
         log.error('Failed to start cron tasks:', error)

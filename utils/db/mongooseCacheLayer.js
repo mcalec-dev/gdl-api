@@ -1,6 +1,6 @@
 const mongoose = require('mongoose')
 const log = require('../logHandler')
-const { redisGet, redisSet, redisDel } = require('./redisClient')
+const { redisGet, redisSet } = require('./redisClient')
 const {
   getDbCacheSettings,
   getCacheKey,
@@ -41,6 +41,17 @@ function initDbCacheLayer() {
     const collection = model?.collection?.collectionName
     const filter = query.getFilter ? query.getFilter() : {}
     const cacheId = extractCacheId(filter)
+    let targetCacheFilter = cacheId ? filter : null
+    if (collection && ['updateOne', 'replaceOne', 'deleteOne'].includes(op)) {
+      try {
+        const target = await model.collection.findOne(filter, {
+          projection: { _id: 1, uuid: 1 },
+        })
+        if (target) targetCacheFilter = target
+      } catch (/** @type {any} */ error) {
+        log.debug('Could not resolve cache key for single-record update:', error)
+      }
+    }
     const lean = Boolean(query.mongooseOptions && query.mongooseOptions().lean)
     if (collection && shouldUseReadThroughCache(op) && cacheId) {
       const cacheKey = getCacheKey(collection, cacheId)
@@ -76,19 +87,18 @@ function initDbCacheLayer() {
           settings.redisUrl,
           settings.cacheTtlSeconds
         )
-      } else {
+      } else if (targetCacheFilter) {
+        await invalidateFromFilter(collection, targetCacheFilter, settings.redisUrl)
+      } else if (op === 'updateMany') {
         await invalidateFromFilter(collection, filter, settings.redisUrl)
       }
     }
     if (shouldHandleDeleteInvalidation(op)) {
       if (op === 'findOneAndDelete' && result) {
-        const deletedId = result._id || result.id || result.uuid
-        if (deletedId) {
-          await redisDel(getCacheKey(collection, deletedId), settings.redisUrl)
-        } else {
-          await invalidateFromFilter(collection, filter, settings.redisUrl)
-        }
-      } else {
+        await invalidateFromFilter(collection, result, settings.redisUrl)
+      } else if (targetCacheFilter) {
+        await invalidateFromFilter(collection, targetCacheFilter, settings.redisUrl)
+      } else if (op === 'deleteMany') {
         await invalidateFromFilter(collection, filter, settings.redisUrl)
       }
     }

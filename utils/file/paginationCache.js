@@ -1,5 +1,7 @@
 const log = require('../logHandler')
 const { cacheGetManyJson, cacheSetManyJson } = require('../db/bulkCache.js')
+const { redisDeletePattern } = require('../db/redisClient')
+const { REDIS_URL } = /** @type {any} */ (require('../../config'))
 
 /**
  * @param {string} dirPath
@@ -107,7 +109,11 @@ async function setCachedPaginationResult(
 /** @param {string} dirPath */
 async function invalidatePaginationCache(dirPath) {
   try {
-    log.debug('Pagination cache will expire via TTL for:', dirPath)
+    const normalized = String(dirPath || '')
+      .replace(/\\/g, '/')
+      .replace(/\/+$/, '')
+    const keyDir = normalized || '/'
+    await redisDeletePattern(`listing:v2:${keyDir}:*`, REDIS_URL)
   } catch (/** @type {any} */ error) {
     log.debug('Pagination cache invalidation failed:', error?.message)
   }

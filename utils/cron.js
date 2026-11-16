@@ -8,6 +8,7 @@ const tasksPath = path.join(__dirname, '..', 'tasks')
 
 /** @type {Map<string, RegisteredTask>} */
 let registeredTasks = new Map()
+let maintenanceTaskRunning = false
 
 /**
  * @typedef {{ name: string, enabled?: boolean, startup?: boolean, manual?: boolean, interval?: string | null }} CronTaskDefinition
@@ -75,8 +76,9 @@ async function loadTask(name) {
 /** @param {string} name */
 async function executeTask(name) {
   const task = registeredTasks.get(name)
-  if (!task || task.running) return false
+  if (!task || task.running || maintenanceTaskRunning) return false
   task.running = true
+  maintenanceTaskRunning = true
   try {
     await task.handler()
     return true
@@ -85,6 +87,7 @@ async function executeTask(name) {
     return false
   } finally {
     task.running = false
+    maintenanceTaskRunning = false
   }
 }
 

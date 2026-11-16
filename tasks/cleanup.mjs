@@ -16,9 +16,9 @@ export default async function cleanupMissingFiles() {
   if (!(await pathExists(BASE_DIR))) {
     throw new Error(`BASE_DIR does not exist: ${BASE_DIR}`)
   }
-  const files = await File.find({}, { paths: 1 }).lean()
   let removed = 0
-  for (const file of files) {
+  const cursor = File.find({}, { paths: 1 }).lean().cursor()
+  for await (const file of cursor) {
     const localPath = file.paths?.local
     if (typeof localPath !== 'string' || !localPath) continue
     try {

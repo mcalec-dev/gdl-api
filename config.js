@@ -152,6 +152,18 @@ function parseNodeEnv(value) {
   }
   return trimmed
 }
+/** @param {unknown} value @returns {'false' | 'file' | 'dir' | 'all'} */
+function parseUpsertOnAccess(value) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return 'false'
+  }
+  const normalized = String(value).trim().toLowerCase()
+  if (normalized === 'true') return 'all'
+  if (['false', 'file', 'dir', 'all'].includes(normalized)) {
+    return /** @type {'false' | 'file' | 'dir' | 'all'} */ (normalized)
+  }
+  throw new Error('UPSERT_ON_ACCESS must be one of: false, file, dir, all')
+}
 /**
  * @param {unknown} baseDirPath
  * @returns {string}
@@ -263,7 +275,7 @@ const schema = {
   },
   UPSERT_ON_ACCESS: {
     env: 'UPSERT_ON_ACCESS',
-    parse: (v) => v,
+    parse: parseUpsertOnAccess,
     type: 'string',
   },
   OAUTH_PROVIDERS: {

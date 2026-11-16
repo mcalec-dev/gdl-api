@@ -1,5 +1,6 @@
 const path = require('path')
 const fs = require('fs').promises
+const { isDeepStrictEqual } = require('node:util')
 const uuid = require('uuid')
 const log = require('../logHandler')
 const {
@@ -7,16 +8,77 @@ const {
   buildPaths,
   deriveCollectionAuthor,
 } = require('../pathUtils')
-const { BASE_DIR, BASE_PATH, UPSERT_ON_ACCESS } = /** @type {any} */ (
-  require('../../config')
-)
-const { getImageMeta } = require('../image/metadata.js')
+const { BASE_DIR, BASE_PATH, UPSERT_ON_ACCESS, STAT_FILE_SIZE } =
+  /** @type {any} */ (require('../../config'))
 const Directory = require('../../models/Directory')
 const File = require('../../models/File')
 const { getStoredSize } = require('./listing')
-const { isImageFile } = require('./typeGuards')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile, isSidecarObject } = require('./sidecar')
+const { invalidateFileMetadataCache } = require('./metadataCache')
+const { invalidatePaginationCache } = require('./paginationCache')
+const HASH_PENDING_META_KEY = '__gdlHashPending'
+
+/** @param {unknown} hash */
+function isValidFileHash(hash) {
+  return typeof hash === 'string' && hash.length > 0 && hash !== 'unavailable'
+}
+
+/** @param {any} record */
+function isFileHashPending(record) {
+  return record?.meta?.[HASH_PENDING_META_KEY] === true
+}
+
+/** @param {any} metadata @param {boolean} pending */
+function withHashPending(metadata, pending) {
+  const result =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? { ...metadata }
+      : {}
+  if (pending) result[HASH_PENDING_META_KEY] = true
+  else delete result[HASH_PENDING_META_KEY]
+  return result
+}
+
+/** @param {any} record @param {import('fs').Stats} stats */
+function isFileUnchanged(record, stats) {
+  const modified = record?.modified ? new Date(record.modified) : null
+  if (!modified || modified.getTime() !== stats.mtime.getTime()) return false
+  return STAT_FILE_SIZE !== true || record.size === stats.size
+}
+
+/** @param {string} relativePath */
+async function getExistingFileEntry(relativePath) {
+  return File.findOne({ 'paths.relative': relativePath })
+}
+
+/** @param {any} record @param {Record<string, any>} update */
+function hasChangedFields(record, update) {
+  return Object.entries(update).some(([key, value]) => {
+    const stored =
+      typeof record.get === 'function' ? record.get(key) : record[key]
+    const current =
+      stored && typeof stored.toObject === 'function'
+        ? stored.toObject()
+        : stored
+    return !isDeepStrictEqual(current, value)
+  })
+}
+
+/** @param {string} localPath @param {string} relativePath @param {boolean} [isDirectory] */
+async function invalidatePathCaches(
+  localPath,
+  relativePath,
+  isDirectory = false
+) {
+  const invalidations = [invalidatePaginationCache(path.dirname(localPath))]
+  if (isDirectory) {
+    invalidations.push(invalidatePaginationCache(localPath))
+  } else {
+    invalidations.push(invalidateFileMetadataCache(relativePath))
+  }
+  await Promise.all(invalidations)
+}
 
 /** @type {Promise<void> | null} */
 let fileNameIndexNormalizationPromise = null
@@ -92,27 +154,43 @@ async function upsertDirectoryEntry(dirObj) {
           returnDocument: 'after',
         }
       )
-      return { result: createdDirectory, isNew: true }
+      await invalidatePathCaches(
+        dirObj.paths.local,
+        dirObj.paths.relative,
+        true
+      )
+      return { result: createdDirectory, isNew: true, updated: true }
     } else {
+      const update = {
+        ...dirObj,
+        paths: {
+          local: dirObj.paths.local || existing.paths?.local || null,
+          relative: dirObj.paths.relative || existing.paths?.relative || null,
+          remote: dirObj.paths.remote || existing.paths?.remote || null,
+        },
+        uuid: existing.uuid || uuid.v4() || null,
+        size: dirObj.size ?? existing.size ?? 0,
+        tags:
+          Array.isArray(dirObj.tags) && dirObj.tags.length
+            ? dirObj.tags
+            : existing.tags || [],
+        meta: { ...(existing.meta || {}), ...(dirObj.meta || {}) },
+        modified: dirObj.modified || existing.modified || new Date(),
+      }
+      if (!hasChangedFields(existing, update)) {
+        return { result: existing, isNew: false, updated: false }
+      }
       existing = await Directory.findOneAndUpdate(
         filter,
-        {
-          $set: {
-            ...dirObj,
-            paths: {
-              local: dirObj.paths.local || existing.paths?.local || null,
-              relative:
-                dirObj.paths.relative || existing.paths?.relative || null,
-              remote: dirObj.paths.remote || existing.paths?.remote || null,
-            },
-            uuid: existing.uuid || uuid.v4() || null,
-            size: dirObj.size || existing.size || 0,
-            modified: dirObj.modified || existing.modified || new Date(),
-          },
-        },
+        { $set: update },
         { returnDocument: 'after' }
       )
-      return { result: existing, isNew: false }
+      await invalidatePathCaches(
+        dirObj.paths.local,
+        dirObj.paths.relative,
+        true
+      )
+      return { result: existing, isNew: false, updated: true }
     }
   } catch (/** @type {any} */ error) {
     log.error('Error upserting directory entry:', {
@@ -126,8 +204,9 @@ async function upsertDirectoryEntry(dirObj) {
 /**
  * @param {any} fileObj
  * @param {boolean} [returnStats=false]
+ * @param {{ existing?: any, skipHash?: boolean, replaceHash?: boolean }} [options]
  */
-async function upsertFileEntry(fileObj, returnStats = false) {
+async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
   if (!fileObj || !fileObj.paths || !fileObj.paths.relative) {
     log.debug('Invalid file object for upsert:', fileObj)
     return null
@@ -135,9 +214,9 @@ async function upsertFileEntry(fileObj, returnStats = false) {
   try {
     await ensureFileNameIndexAllowsDuplicates()
     const filter = { 'paths.relative': fileObj.paths.relative }
-    let existing = await File.findOne(filter)
+    let existing = options.existing || (await File.findOne(filter))
     let hash = fileObj.hash
-    if (!hash) {
+    if (!hash && !existing && !options.skipHash) {
       try {
         hash = await calculateFileHash(fileObj.paths.local)
       } catch (/** @type {any} */ error) {
@@ -176,35 +255,52 @@ async function upsertFileEntry(fileObj, returnStats = false) {
           returnDocument: 'after',
         }
       )
-      return returnStats ? { result: createdFile, isNew: true } : createdFile
+      await invalidatePathCaches(fileObj.paths.local, fileObj.paths.relative)
+      return returnStats
+        ? { result: createdFile, isNew: true, updated: true }
+        : createdFile
     } else {
+      const hashVerified =
+        options.replaceHash !== false && isValidFileHash(hash)
+      const update = {
+        ...fileObj,
+        paths: {
+          local: fileObj.paths.local || existing.paths?.local || null,
+          relative: fileObj.paths.relative || existing.paths?.relative || null,
+          remote: fileObj.paths.remote || existing.paths?.remote || null,
+        },
+        uuid: existing.uuid || uuid.v4() || null,
+        size: hashVerified
+          ? (fileObj.size ?? existing.size ?? 0)
+          : existing.size,
+        type: fileObj.type || existing.type || null,
+        collection: fileObj.collection || existing.collection || null,
+        author: fileObj.author || existing.author || null,
+        mime: fileObj.mime || existing.mime || null,
+        hash: hashVerified ? hash : existing.hash || hash || null,
+        modified: hashVerified
+          ? (fileObj.modified ?? existing.modified ?? null)
+          : existing.modified,
+        meta: { ...(existing.meta || {}), ...(fileObj.meta || {}) },
+        sidecar: isSidecarObject(fileObj.sidecar)
+          ? fileObj.sidecar
+          : existing.sidecar || null,
+      }
+      if (hashVerified) delete update.meta[HASH_PENDING_META_KEY]
+      if (!hasChangedFields(existing, update)) {
+        return returnStats
+          ? { result: existing, isNew: false, updated: false }
+          : existing
+      }
       existing = await File.findOneAndUpdate(
         filter,
-        {
-          $set: {
-            ...fileObj,
-            paths: {
-              local: fileObj.paths.local || existing.paths?.local || null,
-              relative:
-                fileObj.paths.relative || existing.paths?.relative || null,
-              remote: fileObj.paths.remote || existing.paths?.remote || null,
-            },
-            uuid: existing.uuid || uuid.v4() || null,
-            size: fileObj.size || existing.size || 0,
-            type: fileObj.type || existing.type || null,
-            collection: fileObj.collection || existing.collection || null,
-            mime: fileObj.mime || existing.mime || null,
-            hash: hash || existing.hash || null,
-            modified: fileObj.modified || existing.modified || null,
-            meta: { ...fileObj.meta, ...existing.meta },
-            sidecar: isSidecarObject(fileObj.sidecar)
-              ? fileObj.sidecar
-              : existing.sidecar || null,
-          },
-        },
+        { $set: update },
         { returnDocument: 'after' }
       )
-      return returnStats ? { result: existing, isNew: false } : existing
+      await invalidatePathCaches(fileObj.paths.local, fileObj.paths.relative)
+      return returnStats
+        ? { result: existing, isNew: false, updated: true }
+        : existing
     }
   } catch (/** @type {any} */ error) {
     log.error('Error upserting file entry:', {
@@ -256,49 +352,41 @@ async function upsertAccessedItem(realPath) {
       }
     }
     if (stats.isFile()) {
-      let meta = /** @type {any} */ ({})
-      if (isImageFile(realPath) === true) {
-        try {
-          meta = await getImageMeta(realPath)
-        } catch (/** @type {any} */ error) {
-          log.error('Error getting image meta for upsert:', {
-            path: relative,
-            error: error.message,
-          })
-        }
-      }
-      let hash = null
-      try {
-        hash = await calculateFileHash(realPath)
-      } catch (/** @type {any} */ error) {
-        log.error('Error calculating file hash for upsert:', {
-          path: relative,
-          error: error.message,
-        })
-      }
+      const existing = await getExistingFileEntry(relative)
+      if (existing && isFileUnchanged(existing, stats)) return existing
+      const meta = withHashPending(existing?.meta || {}, Boolean(existing))
+      const hash = existing?.hash || null
       try {
         const pathParts = relative ? relative.split('/').filter(Boolean) : []
         const collection = pathParts.length > 0 ? pathParts[0] : ''
         const author = pathParts.length > 1 ? pathParts[1] : ''
         const sidecar = await readSidecarFile(realPath)
-        result = await upsertFileEntry({
-          name,
-          paths: {
-            local,
-            relative,
-            remote,
+        result = await upsertFileEntry(
+          {
+            name,
+            paths: {
+              local,
+              relative,
+              remote,
+            },
+            size: getStoredSize(stats, false),
+            type: 'file',
+            collection: collection,
+            author: author,
+            mime: await getFileMime(realPath),
+            created: stats.birthtime,
+            modified: stats.mtime,
+            hash,
+            meta,
+            sidecar,
           },
-          size: getStoredSize(stats, false),
-          type: 'file',
-          collection: collection,
-          author: author,
-          mime: await getFileMime(realPath),
-          created: stats.birthtime,
-          modified: stats.mtime,
-          hash,
-          meta,
-          sidecar,
-        })
+          false,
+          {
+            existing,
+            skipHash: true,
+            replaceHash: false,
+          }
+        )
       } catch (/** @type {any} */ error) {
         log.error('Failed to upsert file:', {
           path: relative,
@@ -320,7 +408,7 @@ async function upsertAccessedItem(realPath) {
  * @param {boolean} [isDirectory]
  */
 async function maybeUpsertAccessed(realPath, isDirectory = false) {
-  if (!UPSERT_ON_ACCESS) return
+  if (UPSERT_ON_ACCESS === 'false') return
   if (UPSERT_ON_ACCESS === 'file' && isDirectory) return
   if (UPSERT_ON_ACCESS === 'dir' && !isDirectory) return
   try {
@@ -356,12 +444,21 @@ async function deleteEntry(realPath, isDirectory) {
         Directory.findOneAndDelete({ 'paths.local': realPath }),
       ])
     }
+    const relativePath = path
+      .relative(path.resolve(BASE_DIR), realPath)
+      .replace(/\\/g, '/')
+    await invalidatePathCaches(realPath, relativePath, isDirectory !== false)
   } catch (error) {
     log.error('Error deleting DB entry:', error)
     return
   }
 }
 module.exports = {
+  isValidFileHash,
+  isFileHashPending,
+  withHashPending,
+  isFileUnchanged,
+  getExistingFileEntry,
   ensureFileNameIndexAllowsDuplicates,
   upsertDirectoryEntry,
   upsertFileEntry,
