@@ -40,12 +40,26 @@ function element(tag, className = '', text = '') {
 function createMetadataRow(label, value) {
   const row = element('div', 'text-gray-300 text-sm')
   row.append(`${label}: `)
-  const code = element(
-    'code',
-    'bg-[#1f1f1f] text-gray-400 px-1 py-1 rounded select-all',
-    utils.toDisplayText(value, '—')
-  )
-  row.appendChild(code)
+  const values = Array.isArray(value) ? value : [value]
+  for (const [index, item] of values.entries()) {
+    if (index > 0) row.append(' ')
+    row.appendChild(
+      element(
+        'code',
+        'bg-[#1f1f1f] text-gray-400 px-1 py-1 rounded select-all',
+        utils.toDisplayText(item, '—')
+      )
+    )
+  }
+  if (values.length === 0) {
+    row.appendChild(
+      element(
+        'code',
+        'bg-[#1f1f1f] text-gray-400 px-1 py-1 rounded select-all',
+        '—'
+      )
+    )
+  }
   return row
 }
 
@@ -59,7 +73,7 @@ function createMetadataRow(label, value) {
 function createProviderCard(name, provider) {
   const card = element(
     'div',
-    'rounded-lg w-full border border-gray-700 bg-gray-900/60 p-4 shadow-md text-xs text-gray-200 overflow-x-auto'
+    'rounded-lg w-full border border-gray-700 bg-black/80 p-4 shadow-md text-xs text-gray-200 overflow-x-auto'
   )
   /** @type {Array<[string, unknown]>} */
   const metadata = [
@@ -182,7 +196,7 @@ function renderDashboard(content, data) {
   const summaryMetadata = [
     ['Username', data.username],
     ['Email', data.email],
-    ['Roles', Array.isArray(data.roles) ? data.roles.join(', ') : ''],
+    ['Roles', Array.isArray(data.roles) ? data.roles : []],
     ['Created', utils.formatDate(data.created)],
     ['Modified', utils.formatDate(data.modified)],
     ['UUID', data.uuid],
@@ -206,9 +220,20 @@ function renderDashboard(content, data) {
     const button = element(
       'button',
       `flex w-fit px-4 py-2 rounded ${color} text-white font-medium items-center justify-center align-middle gap-2`,
-      `${linked ? 'Unlink' : 'Link'} ${provider[0].toUpperCase()}${provider.slice(1)}`
+      ''
     )
     button.type = 'button'
+    const icon = element('img', 'h-5 w-5')
+    icon.src = utils.getAppUrl(`/svg/${provider}.svg`)
+    icon.alt = ''
+    icon.setAttribute('aria-hidden', 'true')
+    if (provider === 'discord') icon.style.filter = 'brightness(0) invert(1)'
+    button.append(
+      icon,
+      document.createTextNode(
+        `${linked ? 'Unlink' : 'Link'} ${provider[0].toUpperCase()}${provider.slice(1)}`
+      )
+    )
     button.addEventListener('click', () => {
       void toggleProvider(provider, linked).catch((error) => {
         utils.handleError(error, 'Provider update failed')

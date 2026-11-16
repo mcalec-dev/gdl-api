@@ -36,7 +36,8 @@ npm run check
 npm run build
 ```
 
-`npm run check` runs lint, formatting, and API and browser typechecks. The browser typecheck currently reports existing strict-type errors.
+`npm run check` runs lint, formatting, and API and browser typechecks.
+Production startup uses the generated assets without rebuilding them; run `npm run build` after changing frontend assets and before deployment. The Docker image builds these assets during image creation.
 
 ## Scheduled maintenance
 
