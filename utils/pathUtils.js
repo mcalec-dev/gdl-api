@@ -51,12 +51,12 @@ const sanitizePathComponent = (input) => {
       return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? '_' : character
     })
     .join('')
-    sanitized = sanitized.replace(/^\.+/, '_')
-    let trailingDotIndex = sanitized.length
-    while (trailingDotIndex > 0 && sanitized[trailingDotIndex - 1] === '.') {
-      trailingDotIndex -= 1
-    }
-    sanitized = sanitized.slice(0, trailingDotIndex)
+  sanitized = sanitized.replace(/^\.+/, '_')
+  let trailingDotIndex = sanitized.length
+  while (trailingDotIndex > 0 && sanitized[trailingDotIndex - 1] === '.') {
+    trailingDotIndex -= 1
+  }
+  sanitized = sanitized.slice(0, trailingDotIndex)
   sanitized = sanitized.replace(/_+/g, '_')
   sanitized = sanitized.trim()
   if (!sanitized || sanitized.startsWith('.')) {
