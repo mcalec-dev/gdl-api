@@ -3,16 +3,19 @@ const fs = require('fs').promises
 const uuid = require('uuid')
 const sharp = require('sharp')
 const File = require('../../models/File')
-const { buildPaths, deriveCollectionAuthor } = require('../pathUtils')
+const {
+  buildPaths,
+  deriveCollectionAuthor,
+  toForwardSlash,
+} = require('../pathUtils')
 const { getImageMeta } = require('../image/metadata.js')
 const { isImageFile, isVideoFile, isAudioFile } = require('./typeGuards')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile } = require('./sidecar')
+const { invalidatePathCaches } = require('./cacheInvalidation')
 const log = require('../logHandler')
 const { spawnFfprobe } = require('../ffmpeg/ffprobe')
 const config = /** @type {any} */ (require('../../config'))
-const { invalidateFileMetadataCache } = require('./metadataCache')
-const { invalidatePaginationCache } = require('./paginationCache')
 
 const { BASE_DIR, BASE_PATH } = config
 
@@ -114,9 +117,9 @@ async function checkFileRecord(localPath, knownRecord = null) {
     return { found: true, updated: false, valid: null }
   }
   const valid = await checkMediaIntegrity(localPath)
-  const relativePath = path
-    .relative(path.resolve(BASE_DIR), localPath)
-    .replace(/\\/g, '/')
+  const relativePath = toForwardSlash(
+    path.relative(path.resolve(BASE_DIR), localPath)
+  )
   const paths = buildPaths(BASE_DIR, relativePath, BASE_PATH) || {
     local: localPath,
     relative: relativePath,
@@ -193,10 +196,7 @@ async function checkFileRecord(localPath, knownRecord = null) {
       ...(unset ? { $unset: unset } : {}),
     }
   )
-  await Promise.all([
-    invalidateFileMetadataCache(relativePath),
-    invalidatePaginationCache(path.dirname(localPath)),
-  ])
+  await invalidatePathCaches(localPath, relativePath)
   return { found: true, updated: true, valid }
 }
 

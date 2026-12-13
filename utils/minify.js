@@ -5,6 +5,7 @@ const CleanCSS = require('clean-css')
 const glob = require('fast-glob')
 const bytes = require('bytes')
 const log = require('./logHandler')
+const { toForwardSlash } = require('./pathUtils')
 const PUBLIC_DIR = path.join(__dirname, '..', 'public')
 
 /** @param {string} filePath */
@@ -81,11 +82,11 @@ async function processFiles() {
   try {
     const startTime = Date.now()
     const jsFiles = await glob(
-      path.join(PUBLIC_DIR, 'js', '**', '*.js').replace(/\\/g, '/'),
+      toForwardSlash(path.join(PUBLIC_DIR, 'js', '**', '*.js')),
       { ignore: ['**/min/**'] }
     )
     const cssFiles = await glob(
-      path.join(PUBLIC_DIR, 'css', '**', '*.css').replace(/\\/g, '/'),
+      toForwardSlash(path.join(PUBLIC_DIR, 'css', '**', '*.css')),
       { ignore: ['**/min/**'] }
     )
     log.info(

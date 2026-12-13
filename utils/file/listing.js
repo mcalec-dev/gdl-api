@@ -3,6 +3,7 @@ const fs = require('fs').promises
 const log = require('../logHandler')
 const {
   normalizeString,
+  toForwardSlash,
   safeApiPath,
   safePath,
   isPathSafe,
@@ -26,6 +27,19 @@ const safeDisallowedFiles = Array.isArray(DISALLOWED_FILES)
   : []
 
 /**
+ * @typedef {{
+ *   entry: import('fs').Dirent,
+ *   details: {entryPath: string, relativePath: string, stats: import('fs').Stats},
+ *   name: string,
+ *   type: 'directory' | 'file',
+ *   size: number | null,
+ *   modified: Date,
+ *   created: Date,
+ *   order: number
+ * }} ListingCandidate
+ */
+
+/**
  * @param {boolean} isDirectory
  * @returns
  */
@@ -40,7 +54,7 @@ function shouldIncludeSize(isDirectory = false) {
 function getDisplaySize(stats, isDirectory = false) {
   if (!shouldIncludeSize(isDirectory)) return null
   const size = stats?.size
-  return Number.isFinite(size) ? size : null
+  return typeof size === 'number' && Number.isFinite(size) ? size : null
 }
 
 /**
@@ -102,43 +116,47 @@ async function isExcluded(dirName, isRoot = false) {
  */
 function sortContents(contents, sortBy = 'name', direction = 'none') {
   if (!Array.isArray(contents)) return []
+  return [...contents].sort((a, b) => compareContents(a, b, sortBy, direction))
+}
+
+/**
+ * @param {any} a
+ * @param {any} b
+ * @param {string} sortBy
+ * @param {string} direction
+ */
+function compareContents(a, b, sortBy = 'name', direction = 'none') {
+  if (a.type !== b.type) return a.type === 'directory' ? -1 : 1
   if (!direction || direction === 'none') {
-    return [...contents].sort((a, b) => {
-      if (a.type !== b.type) return a.type === 'directory' ? -1 : 1
-      return a.name.localeCompare(b.name, undefined, { numeric: true })
-    })
+    return a.name.localeCompare(b.name, undefined, { numeric: true })
   }
-  return [...contents].sort((a, b) => {
-    if (a.type !== b.type) return a.type === 'directory' ? -1 : 1
-    let comparison = 0
-    switch (sortBy) {
-      case 'name':
-        comparison = a.name.localeCompare(b.name, undefined, { numeric: true })
-        break
-      case 'modified':
-        comparison =
-          new Date(a.modified || 0).getTime() -
-          new Date(b.modified || 0).getTime()
-        break
-      case 'type': {
-        const extA = (a.name.split('.').pop() || '').toLowerCase()
-        const extB = (b.name.split('.').pop() || '').toLowerCase()
-        comparison = extA.localeCompare(extB)
-        break
-      }
-      case 'size':
-        comparison = (a.size || 0) - (b.size || 0)
-        break
-      case 'created':
-        comparison =
-          new Date(a.created || 0).getTime() -
-          new Date(b.created || 0).getTime()
-        break
-      default:
-        comparison = a.name.localeCompare(b.name, undefined, { numeric: true })
+  let comparison = 0
+  switch (sortBy) {
+    case 'name':
+      comparison = a.name.localeCompare(b.name, undefined, { numeric: true })
+      break
+    case 'modified':
+      comparison =
+        new Date(a.modified || 0).getTime() -
+        new Date(b.modified || 0).getTime()
+      break
+    case 'type': {
+      const extA = (a.name.split('.').pop() || '').toLowerCase()
+      const extB = (b.name.split('.').pop() || '').toLowerCase()
+      comparison = extA.localeCompare(extB)
+      break
     }
-    return direction === 'asc' ? comparison : -comparison
-  })
+    case 'size':
+      comparison = (a.size || 0) - (b.size || 0)
+      break
+    case 'created':
+      comparison =
+        new Date(a.created || 0).getTime() - new Date(b.created || 0).getTime()
+      break
+    default:
+      comparison = a.name.localeCompare(b.name, undefined, { numeric: true })
+  }
+  return direction === 'asc' ? comparison : -comparison
 }
 
 /** @param {any} query */
@@ -181,18 +199,9 @@ async function mapWithConcurrency(items, mapper, concurrency = 8) {
  * @param {import('fs').Dirent} entry
  * @param {string} baseDir
  * @param {string} normalizedDir
- * @param {import('express').Request} req
- * @param {boolean} [includeMime]
- * @param {Record<string, any> | null} [fileMetadataMap]
+ * @returns {Promise<{entryPath: string, relativePath: string, stats: import('fs').Stats} | null>}
  */
-async function formatListingEntry(
-  entry,
-  baseDir,
-  normalizedDir,
-  req,
-  includeMime = false,
-  fileMetadataMap = null
-) {
+async function getListingEntryDetails(entry, baseDir, normalizedDir) {
   if (!entry) return null
   try {
     if (
@@ -214,12 +223,42 @@ async function formatListingEntry(
     } catch {
       return null
     }
+    const relativePath = toForwardSlash(path.relative(normalizedDir, entryPath))
+    return { entryPath, relativePath, stats }
+  } catch (error) {
+    log.error('Error preparing listing entry:', error)
+    return null
+  }
+}
+
+/**
+ * @param {import('fs').Dirent} entry
+ * @param {string} baseDir
+ * @param {string} normalizedDir
+ * @param {import('express').Request} req
+ * @param {boolean} [includeMime]
+ * @param {Record<string, any> | null} [fileMetadataMap]
+ * @param {{entryPath: string, relativePath: string, stats: import('fs').Stats} | null} [listingDetails]
+ */
+async function formatListingEntry(
+  entry,
+  baseDir,
+  normalizedDir,
+  req,
+  includeMime = false,
+  fileMetadataMap = null,
+  listingDetails = null
+) {
+  if (!entry) return null
+  try {
+    const details =
+      listingDetails ||
+      (await getListingEntryDetails(entry, baseDir, normalizedDir))
+    if (!details) return null
+    const { entryPath, relativePath, stats } = details
     const size = getDisplaySize(stats, entry.isDirectory())
     const mtime = stats.mtime
     const ctime = stats.birthtime
-    const relativePath = path
-      .relative(normalizedDir, entryPath)
-      .replace(/\\/g, '/')
     const { collection, author } = deriveCollectionAuthor(relativePath)
     const paths = /** @type {any} */ (
       buildPaths(baseDir, relativePath, BASE_PATH) || {}
@@ -253,7 +292,9 @@ async function formatListingEntry(
       mime?: string | null,
     }} */ ({
       name: entry.name,
-      type: entry.isDirectory() ? 'directory' : 'file',
+      type: /** @type {'directory' | 'file'} */ (
+        entry.isDirectory() ? 'directory' : 'file'
+      ),
       size,
       modified: mtime,
       created: ctime,
@@ -275,14 +316,135 @@ async function formatListingEntry(
   }
 }
 
+/**
+ * Streams a directory and retains only the sorted prefix needed for one page.
+ *
+ * @param {string} directoryPath
+ * @param {string} baseDir
+ * @param {string} normalizedDir
+ * @param {number} start
+ * @param {number} limit
+ * @param {string} sortBy
+ * @param {string} direction
+ * @returns {Promise<{totalCount: number, candidates: ListingCandidate[]}>}
+ */
+async function getDirectoryPageCandidates(
+  directoryPath,
+  baseDir,
+  normalizedDir,
+  start,
+  limit,
+  sortBy,
+  direction
+) {
+  const validStart = Number.isSafeInteger(start) && start >= 0
+  const capacity =
+    validStart && Number.isSafeInteger(start + limit) ? start + limit : 0
+  /** @type {ListingCandidate[]} */
+  const heap = []
+  let totalCount = 0
+  let order = 0
+  /** @param {ListingCandidate} a @param {ListingCandidate} b */
+  const compare = (a, b) =>
+    compareContents(a, b, sortBy, direction) || a.order - b.order
+
+  /** @param {number} index */
+  function siftUp(index) {
+    while (index > 0) {
+      const parent = Math.floor((index - 1) / 2)
+      if (compare(heap[index], heap[parent]) <= 0) break
+      ;[heap[index], heap[parent]] = [heap[parent], heap[index]]
+      index = parent
+    }
+  }
+
+  /** @param {number} index */
+  function siftDown(index) {
+    while (true) {
+      const left = index * 2 + 1
+      const right = left + 1
+      let largest = index
+      if (left < heap.length && compare(heap[left], heap[largest]) > 0) {
+        largest = left
+      }
+      if (right < heap.length && compare(heap[right], heap[largest]) > 0) {
+        largest = right
+      }
+      if (largest === index) break
+      ;[heap[index], heap[largest]] = [heap[largest], heap[index]]
+      index = largest
+    }
+  }
+
+  /** @param {import('fs').Dirent[]} entries */
+  async function processBatch(entries) {
+    const firstOrder = order
+    order += entries.length
+    const candidates = await Promise.all(
+      entries.map(async (entry, index) => {
+        const details = await getListingEntryDetails(
+          entry,
+          baseDir,
+          normalizedDir
+        )
+        if (!details) return null
+        return {
+          entry,
+          details,
+          name: entry.name,
+          type: /** @type {'directory' | 'file'} */ (
+            entry.isDirectory() ? 'directory' : 'file'
+          ),
+          size: getDisplaySize(details.stats, entry.isDirectory()),
+          modified: details.stats.mtime,
+          created: details.stats.birthtime,
+          order: firstOrder + index,
+        }
+      })
+    )
+    for (const candidate of candidates) {
+      if (!candidate) continue
+      totalCount += 1
+      if (!capacity) continue
+      if (heap.length < capacity) {
+        heap.push(candidate)
+        siftUp(heap.length - 1)
+      } else if (compare(candidate, heap[0]) < 0) {
+        heap[0] = candidate
+        siftDown(0)
+      }
+    }
+  }
+
+  const directory = await fs.opendir(directoryPath)
+  let batch = []
+  for await (const entry of directory) {
+    batch.push(entry)
+    if (batch.length === 8) {
+      await processBatch(batch)
+      batch = []
+    }
+  }
+  if (batch.length) await processBatch(batch)
+
+  const candidates = heap.sort(compare)
+  return {
+    totalCount,
+    candidates: validStart ? candidates.slice(start, start + limit) : [],
+  }
+}
+
 module.exports = {
   shouldIncludeSize,
   getDisplaySize,
   getStoredSize,
   getStoredItemSize,
   sortContents,
+  compareContents,
   parseSortQuery,
   mapWithConcurrency,
+  getListingEntryDetails,
   formatListingEntry,
+  getDirectoryPageCandidates,
   isExcluded,
 }

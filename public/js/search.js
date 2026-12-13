@@ -55,22 +55,6 @@ function formattedUrl(value, kind = 'file') {
 }
 
 /**
- * Creates an element with class names and text content.
- *
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag HTML tag.
- * @param {string} [className=''] CSS classes.
- * @param {string} [text=''] Plain text content.
- * @returns {HTMLElementTagNameMap[K]} New element.
- */
-function element(tag, className = '', text = '') {
-  const created = document.createElement(tag)
-  created.className = className
-  created.textContent = text
-  return created
-}
-
-/**
  * Creates a metadata paragraph in a search card.
  *
  * @param {string} label Metadata label.
@@ -78,7 +62,7 @@ function element(tag, className = '', text = '') {
  * @returns {HTMLParagraphElement} Metadata paragraph.
  */
 function metadata(label, value) {
-  return element(
+  return utils.createElement(
     'p',
     'text-gray-400 text-sm flex items-center gap-2',
     `${label}: ${utils.toDisplayText(value, 'Unknown')}`
@@ -92,7 +76,7 @@ function metadata(label, value) {
  * @returns {HTMLDivElement} Rendered result card.
  */
 function createResultCard(result) {
-  const card = element(
+  const card = utils.createElement(
     'div',
     'bg-gray-800/50 rounded-lg border border-gray-700/50 overflow-hidden backdrop-blur-sm transition-colors h-fit'
   )
@@ -103,7 +87,7 @@ function createResultCard(result) {
   const relevancy = Math.max(0, Math.min(100, Number(result.relevancy) || 0))
 
   if (type === 'file' && rawUrl) {
-    const preview = element(
+    const preview = utils.createElement(
       'div',
       'aspect-square w-full overflow-hidden bg-gray-900/50'
     )
@@ -132,7 +116,7 @@ function createResultCard(result) {
         'w-full h-full object-contain pointer-events-none select-none'
       preview.appendChild(image)
     } else {
-      const fallback = element(
+      const fallback = utils.createElement(
         'div',
         'flex h-full w-full items-center justify-center bg-gray-950 text-2xl font-semibold text-gray-300'
       )
@@ -143,18 +127,22 @@ function createResultCard(result) {
     card.appendChild(preview)
   }
 
-  const details = element('div', 'p-4 space-y-3')
+  const details = utils.createElement('div', 'p-4 space-y-3')
   details.appendChild(
-    element('h3', 'text-white font-light text-lg truncate flex-1', name)
+    utils.createElement(
+      'h3',
+      'text-white font-light text-lg truncate flex-1',
+      name
+    )
   )
   details.appendChild(
-    element(
+    utils.createElement(
       'span',
       'text-xs px-2 py-1 rounded-2xl bg-blue-500/20 text-blue-200',
       `Score: ${Math.round(relevancy)} / 100`
     )
   )
-  const metadataGroup = element('div', 'space-y-1.5')
+  const metadataGroup = utils.createElement('div', 'space-y-1.5')
   metadataGroup.append(
     metadata('Type', type),
     metadata('Collection', result.collection),
@@ -162,8 +150,8 @@ function createResultCard(result) {
   )
   details.appendChild(metadataGroup)
   if (destination) {
-    const action = element('div', 'pt-3 flex justify-end')
-    const link = element(
+    const action = utils.createElement('div', 'pt-3 flex justify-end')
+    const link = utils.createElement(
       'a',
       'inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-sm rounded',
       `View ${type}`

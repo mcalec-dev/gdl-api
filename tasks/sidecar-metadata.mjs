@@ -1,14 +1,11 @@
-import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import File from '../models/File.js'
 import sidecar from '../utils/file/sidecar.js'
-import metadataCache from '../utils/file/metadataCache.js'
-import paginationCache from '../utils/file/paginationCache.js'
+import cacheInvalidation from '../utils/file/cacheInvalidation.js'
 import log from '../utils/logHandler.js'
 
 const { readSidecarFile } = sidecar
-const { invalidateFileMetadataCache } = metadataCache
-const { invalidatePaginationCache } = paginationCache
+const { invalidatePathCaches } = cacheInvalidation
 
 export default async function updateSidecarMetadata() {
   const cursor = File.find({}, { paths: 1, sidecar: 1 }).lean().cursor()
@@ -27,10 +24,7 @@ export default async function updateSidecarMetadata() {
     if (!metadata) continue
     if (isDeepStrictEqual(file.sidecar || null, metadata)) continue
     await File.updateOne({ _id: file._id }, { $set: { sidecar: metadata } })
-    await Promise.all([
-      invalidateFileMetadataCache(relativePath),
-      invalidatePaginationCache(path.dirname(localPath)),
-    ])
+    await invalidatePathCaches(localPath, relativePath)
     updated += 1
   }
   log.info(`Sidecar metadata update completed (${updated} updated)`)

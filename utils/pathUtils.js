@@ -10,6 +10,7 @@ const windowsReservedNameRegex =
   filenameReservedRegexModule.default?.windowsReservedNameRegex
 const normalizePath = require('normalize-path')
 const resolvePath = require('resolve-path')
+const slash = require('slash').default
 
 /** @param {string} filePath */
 const pathExists = async (filePath) => {
@@ -27,6 +28,9 @@ const pathExists = async (filePath) => {
  * @returns {string}
  */
 const normalizeString = (s) => s.trim().normalize('NFC')
+
+/** @param {string} value */
+const fwdSlash = (value) => slash(value)
 
 /**
  * @param {string | null | undefined} input
@@ -254,6 +258,7 @@ const deriveCollectionAuthor = (relativePath) => {
 
 module.exports = {
   normalizeString,
+  toForwardSlash: fwdSlash,
   normalizePath,
   normalizeAndEncodePath,
   sanitizePathComponent,

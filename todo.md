@@ -2,7 +2,19 @@
 
 - integration with gallery-dl (via pwsh script or exe)
 - finish mime handling in `files.js` for every transformed and streamed response, using detected MIME values instead of extension-only fallbacks
-- npm packages to evaluate and integrate where useful; `moment`, `pm2`, `async`, `sitemap`, `rollup`, `sanitize-url`, `slugify`
+- npm packages to evaluate and integrate where useful:
+  - `moment`
+  - `pm2`
+  - `async`
+  - `sitemap`
+  - `rollup`
+  - `slugify`
+  - `normalize-url`
+  - `encodeurl`
+  - `express-bearer-token`
+  - `slash`
+  - `debug`
+  - `xss`
 - app using native frameworks
 - search autocomplete for frontend
 - implement google oauth

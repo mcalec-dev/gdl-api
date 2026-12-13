@@ -4,6 +4,8 @@ const User = require('../models/User')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
 
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
+const OAUTH_STATE_CLEANUP_INTERVAL_MS = 60 * 1000
+const MAX_OAUTH_STATE_RECORDS = 10000
 const oauthStateStore = new Map()
 
 /**
@@ -17,6 +19,15 @@ const oauthStateStore = new Map()
  * @property {number} expiresAt
  * @property {boolean} used
  */
+
+function purgeExpiredOAuthStates() {
+  const now = Date.now()
+  for (const [token, record] of oauthStateStore) {
+    if (record.expiresAt <= now) oauthStateStore.delete(token)
+  }
+}
+
+setInterval(purgeExpiredOAuthStates, OAUTH_STATE_CLEANUP_INTERVAL_MS).unref()
 
 /** @param {any} user */
 function serializePublicUser(user) {
@@ -55,6 +66,11 @@ function createOAuthState({
     expiresAt: now + expiresInMs,
     used: false,
   }
+  while (oauthStateStore.size >= MAX_OAUTH_STATE_RECORDS) {
+    const oldestToken = oauthStateStore.keys().next().value
+    if (!oldestToken) break
+    oauthStateStore.delete(oldestToken)
+  }
   oauthStateStore.set(token, record)
   return token
 }
@@ -70,14 +86,14 @@ function consumeOAuthState({
   if (!state || typeof state !== 'string') return null
   const record = oauthStateStore.get(state)
   if (!record) return null
-  if (record.sessionId !== sessionId) return null
-  if (record.provider !== provider) return null
-  if (record.action !== action) return null
-  if (record.used) return null
   if (record.expiresAt <= Date.now()) {
     oauthStateStore.delete(state)
     return null
   }
+  if (record.sessionId !== sessionId) return null
+  if (record.provider !== provider) return null
+  if (record.action !== action) return null
+  if (record.used) return null
   if (typeof expectedUserId === 'string' && record.userId !== expectedUserId) {
     oauthStateStore.delete(state)
     return null

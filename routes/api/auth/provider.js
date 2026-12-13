@@ -1,6 +1,3 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
 const { requireRole } = require('../../../utils/authUtils')
@@ -84,12 +81,12 @@ router.get(
               log.error('Error logging in after OAuth:', loginErr)
               return res.redirect(302, '/')
             }
-            const sessionUuid = /** @type {any} */ (req).oauthSessionUuid
+            const sessionUuid = req.oauthSessionUuid
             if (!sessionUuid || !req.session) {
               log.error('OAuth session UUID was not initialized')
               return res.status(500).send('Session initialization failed')
             }
-            const session = /** @type {SessionWithUuid} */ (req.session)
+            const session = req.session
             session.uuid = sessionUuid
             return session.save((saveErr) => {
               if (saveErr) {

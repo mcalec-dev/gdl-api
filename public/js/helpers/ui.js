@@ -59,3 +59,19 @@ export function statusMessage(message, isError = false) {
   element.style.display = 'block'
   element.style.color = isError ? 'red' : 'black'
 }
+
+/**
+ * Creates an HTML element with optional class names and plain text.
+ *
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag Element tag.
+ * @param {string} [className=''] CSS class names.
+ * @param {string} [text=''] Plain text content.
+ * @returns {HTMLElementTagNameMap[K]} Created element.
+ */
+export function createElement(tag, className = '', text = '') {
+  const element = document.createElement(tag)
+  element.className = className
+  element.textContent = text
+  return element
+}

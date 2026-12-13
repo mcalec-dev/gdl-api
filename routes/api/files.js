@@ -23,12 +23,8 @@ const {
   isValidKernel,
 } = require('../../utils/file/typeGuards.js')
 const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy.js')
-const {
-  getTranscodeOptions,
-  convertVideo,
-  convertAudio,
-  getMimeType: getConvertMimeType,
-} = require('../../utils/video/convert.js')
+const { getTranscodeOptions } = require('../../utils/video/convert.js')
+const { streamTranscodedMedia } = require('../../utils/video/stream.js')
 const {
   maybeUpsertAccessed,
   deleteEntry,
@@ -38,128 +34,22 @@ const {
   getCachedPaginationResult,
   setCachedPaginationResult,
 } = require('../../utils/file/paginationCache.js')
-const { safePath, validateRequestParams } = require('../../utils/pathUtils')
+const {
+  parseCacheQuery,
+  listingETag,
+  setPaginationHeaders,
+  getPaginatedDirectoryContents,
+} = require('../../utils/file/listingResponse.js')
+const {
+  safePath,
+  validateRequestParams,
+  toForwardSlash,
+} = require('../../utils/pathUtils')
 const { resizeImage } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
 const { checkETag } = require('../../utils/etag')
-
-/** @param {Array<Record<string, any>>} entries */
-function listingETag(entries) {
-  return entries.reduce((latest, entry) => {
-    const modified = entry?.modified ? new Date(entry.modified).getTime() : 0
-    return Math.max(latest, Number.isFinite(modified) ? modified : 0)
-  }, 0)
-}
-
-/**
- * @param {import('express').Response} res
- * @param {number} totalCount
- * @param {number} page
- * @param {number} limit
- * @returns {void}
- */
-function setPaginationHeaders(res, totalCount, page, limit) {
-  const safeTotal = Number.isFinite(totalCount) ? Math.max(0, totalCount) : 0
-  const safePage = Number.isFinite(page) && page > 0 ? page : 1
-  const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 1
-  const pageCount =
-    safeTotal > 0 ? Math.max(1, Math.ceil(safeTotal / safeLimit)) : 1
-  const hasMore = safeTotal > safePage * safeLimit
-  res.set('X-Total-Count', String(safeTotal))
-  res.set('X-Has-More', String(hasMore))
-  res.set('X-Page-Count', String(pageCount))
-}
-
-/**
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {string} filePath
- * @param {import('../../utils/video/convert').TranscodeOptions} options
- */
-function streamTranscodedMedia(req, res, filePath, options) {
-  const mimeType =
-    getConvertMimeType(options.container) || 'application/octet-stream'
-  const filename = `${path.basename(filePath, path.extname(filePath))}.${options.container}`
-  res.set({
-    'Content-Type': mimeType,
-    'Content-Disposition': `inline; filename="${filename}"`,
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-  })
-  const transcode =
-    options.mode === 'audio'
-      ? convertAudio(
-          filePath,
-          options.audioCodec,
-          options.container,
-          options.muxer
-        )
-      : convertVideo(
-          filePath,
-          options.videoCodec,
-          options.mode === 'video' ? 'copy' : options.audioCodec,
-          options.container,
-          options.muxer
-        )
-  const ffmpegProcess = transcode.process
-  const stream = transcode.stream
-  let aborted = false
-  const cleanup = () => {
-    if (aborted) return
-    aborted = true
-    if (ffmpegProcess && !ffmpegProcess.killed) {
-      log.debug('Client disconnected, killing FFmpeg process')
-      ffmpegProcess.kill('SIGKILL')
-    }
-  }
-  const removeListeners = () => {
-    res.off('close', cleanup)
-    req.off('close', cleanup)
-    stream.off('error', onError)
-    stream.off('end', removeListeners)
-    stream.off('close', removeListeners)
-    ffmpegProcess.off('exit', removeListeners)
-  }
-  /** @param {Error} error */
-  const onError = (error) => {
-    log.error('Error during transcoding:', error)
-    if (!res.headersSent) {
-      sendResponse(res, 500, 'Transcoding error')
-    } else {
-      res.destroy()
-    }
-  }
-  res.on('close', cleanup)
-  req.on('close', cleanup)
-  stream.on('error', onError)
-  stream.on('end', removeListeners)
-  stream.on('close', removeListeners)
-  ffmpegProcess.on('exit', removeListeners)
-  stream.pipe(res)
-}
-
-/**
- * @param {unknown} cacheQuery
- * @returns {{ isValid: boolean, useCache: boolean }}
- */
-function parseCacheQuery(cacheQuery) {
-  if (cacheQuery === undefined) {
-    return { isValid: true, useCache: true }
-  }
-  if (typeof cacheQuery !== 'string') {
-    return { isValid: false, useCache: true }
-  }
-  const normalized = cacheQuery.trim().toLowerCase()
-  if (normalized === 'true') {
-    return { isValid: true, useCache: true }
-  }
-  if (normalized === 'false') {
-    return { isValid: true, useCache: false }
-  }
-  return { isValid: false, useCache: true }
-}
 
 router.get(
   '/',
@@ -211,6 +101,36 @@ router.get(
         log.debug(normalizedDir, 'is not a directory')
         return sendResponse(res, 500)
       }
+      if (hasPagination) {
+        const { items, totalCount } = await getPaginatedDirectoryContents(
+          normalizedDir,
+          normalizedDir,
+          normalizedDir,
+          req,
+          sortBy,
+          direction,
+          page,
+          limit,
+          false,
+          cacheMode.useCache
+        )
+        log.debug(`Found ${totalCount} entries in root directory`)
+        setPaginationHeaders(res, totalCount, page, limit)
+        if (cacheMode.useCache) {
+          await setCachedPaginationResult(
+            normalizedDir,
+            page,
+            limit,
+            sortBy,
+            direction,
+            shouldFetchMetadata,
+            items,
+            totalCount
+          )
+        }
+        if (checkETag(req, res, listingETag(items))) return
+        return sendResponse(res, 200).json(items)
+      }
       let entries = []
       try {
         entries = await fs.readdir(normalizedDir, { withFileTypes: true })
@@ -242,34 +162,8 @@ router.get(
         8
       )
       const filteredResults = results.filter(Boolean)
-      const files = filteredResults.filter(
-        (entry) => entry && entry.type === 'file'
-      )
       const sortedFiltered = sortContents(filteredResults, sortBy, direction)
-      const sortedFiles = sortContents(files, sortBy, direction)
-      let paginatedFiltered = sortedFiltered
-      let paginatedFiles = sortedFiles
-      if (hasPagination) {
-        const start = (page - 1) * limit
-        paginatedFiltered = sortedFiltered.slice(start, start + limit)
-        paginatedFiles = sortedFiles.slice(start, start + limit)
-      }
-      const responseData = req.user ? paginatedFiltered : paginatedFiles
-      if (hasPagination) {
-        setPaginationHeaders(res, sortedFiltered.length, page, limit)
-      }
-      if (hasPagination && cacheMode.useCache) {
-        await setCachedPaginationResult(
-          normalizedDir,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          responseData,
-          sortedFiltered.length
-        )
-      }
+      const responseData = sortedFiltered
       if (checkETag(req, res, listingETag(responseData))) return
       return sendResponse(res, 200).json(responseData)
     } catch (error) {
@@ -317,9 +211,9 @@ router.get(
       )
       return sendResponse(res, 400, 'Invalid path parameters')
     }
-    const relativePath = path
-      .relative(resolvedBaseDir, realPath)
-      .replace(/\\/g, '/')
+    const relativePath = toForwardSlash(
+      path.relative(resolvedBaseDir, realPath)
+    )
     if (await isExcluded(relativePath)) {
       log.warn('Excluded path requested:', relativePath)
       return sendResponse(res, 403, 'Access to this resource is forbidden')
@@ -352,14 +246,6 @@ router.get(
     if (stats.isDirectory()) {
       if (!req.user) {
         return sendResponse(res, 401, 'Unauthorized')
-      }
-      let entries = []
-      try {
-        entries = await fs.readdir(realPath, { withFileTypes: true })
-        log.debug(`Found ${entries.length} entries in directory`)
-      } catch (error) {
-        log.error(error)
-        return sendResponse(res, 500)
       }
       const { sortBy, direction } = parseSortQuery(req.query)
       const limitRawDir = parseInt(
@@ -395,12 +281,50 @@ router.get(
           return sendResponse(res, 200).json(cached.items)
         }
       }
+      if (hasPagination) {
+        const { items, totalCount } = await getPaginatedDirectoryContents(
+          realPath,
+          realPath,
+          resolvedBaseDir,
+          req,
+          sortBy,
+          direction,
+          page,
+          limit,
+          true,
+          cacheMode.useCache
+        )
+        log.debug(`Found ${totalCount} entries in directory`)
+        setPaginationHeaders(res, totalCount, page, limit)
+        if (cacheMode.useCache) {
+          await setCachedPaginationResult(
+            realPath,
+            page,
+            limit,
+            sortBy,
+            direction,
+            shouldFetchMetadata,
+            items,
+            totalCount
+          )
+        }
+        if (checkETag(req, res, listingETag(items))) return
+        return sendResponse(res, 200).json(items)
+      }
+      let entries = []
+      try {
+        entries = await fs.readdir(realPath, { withFileTypes: true })
+        log.debug(`Found ${entries.length} entries in directory`)
+      } catch (error) {
+        log.error(error)
+        return sendResponse(res, 500)
+      }
       const allFileRelativePaths = entries
         .filter((entry) => entry.isFile())
         .map((entry) => {
-          const entryRelPath = path
-            .relative(resolvedBaseDir, path.join(realPath, entry.name))
-            .replace(/\\/g, '/')
+          const entryRelPath = toForwardSlash(
+            path.relative(resolvedBaseDir, path.join(realPath, entry.name))
+          )
           return entryRelPath
         })
       let metadataMap = {}
@@ -424,28 +348,8 @@ router.get(
       )
       const validContents = formattedContents.filter(Boolean)
       const sorted = sortContents(validContents, sortBy, direction)
-      let paginated = sorted
-      if (hasPagination) {
-        const start = (page - 1) * limit
-        paginated = sorted.slice(start, start + limit)
-      }
-      if (hasPagination) {
-        setPaginationHeaders(res, sorted.length, page, limit)
-      }
-      if (hasPagination && cacheMode.useCache) {
-        await setCachedPaginationResult(
-          realPath,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          paginated,
-          sorted.length
-        )
-      }
-      if (checkETag(req, res, listingETag(paginated))) return
-      return sendResponse(res, 200).json(paginated)
+      if (checkETag(req, res, listingETag(sorted))) return
+      return sendResponse(res, 200).json(sorted)
     } else {
       if (isImageFile(realPath) === true) {
         try {
@@ -648,18 +552,19 @@ router.get(
       }
       if (isDocFile(realPath)) {
         try {
-          require('mammoth')
-            .convertToHtml({
-              path: realPath,
-            })
-            .then(async (result) => {
-              const html = result.value
-              res.set('Content-Type', 'text/html; charset=utf-8')
-              res.status(200).send(html)
-              await maybeUpsertAccessed(realPath, false)
-            })
+          const result = await require('mammoth').convertToHtml({
+            path: realPath,
+          })
+          res.set('Content-Type', 'text/html; charset=utf-8')
+          res.status(200).send(result.value)
+          await maybeUpsertAccessed(realPath, false)
+          return
         } catch (error) {
           log.error('Error in mammoth doc conversion:', error)
+          if (res.headersSent) {
+            res.destroy()
+            return
+          }
           return sendResponse.error(res, 500, 'Error converting document')
         }
       }
