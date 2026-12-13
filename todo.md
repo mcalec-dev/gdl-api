@@ -9,18 +9,22 @@
   - `sitemap`
   - `rollup`
   - `slugify`
-  - `normalize-url`
-  - `encodeurl`
-  - `express-bearer-token`
-  - `slash`
+  - `express-bearer-token` or `express-jwt`
   - `debug`
   - `xss`
+  - `email-addresses` (RFC 5322)
+  - `emailvalid`
+  - `tough-cookie` (RFC 6265)
+  - `negotiator` or `content-type` or `accepts` (RFC 6838 & 7231 & 9110)
+  - `http-problem-details` (RFC 7807)
+  - `http-errors`
+  - `ipaddr.js` (RFC 791 & 4291 & 5952)
+  - `luxon` or `date-fns` (RFC 3339 & 8601)
 - app using native frameworks
 - search autocomplete for frontend
 - implement google oauth
 - configurable grid layout for frontend files
 - rollup with nexe
-- npm package `emailvalid` for email validation in user registrations
 - backend typescript rewrite (planned for v1.0.0)
 - replace the separate `:uuid` endpoint with model specific uuid endpoints that return the related database entry ex. `/files/:uuid` or `/directories/:uuid`
 - add persistent "Last Accessed" and "Last Scanned" timestamps to file and directory models, update them from access and scan workflows, and use them for cleanup/management
@@ -30,7 +34,6 @@
   - purging expired cache entries after cache invalidation support is added
   - queued metadata and MIME/hash processing
   - sidecar metadata file checks and updates
-- token management via `express-jwt`
 - use `create-torrent` and `parse-torrent` to generate `.torrent` files for `/files/<path-to-file>/torrent` and `/files/<path-to-folder>/torrent`
 - add cache control configuration for `sendResponse`
 
