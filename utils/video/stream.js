@@ -44,13 +44,16 @@ function streamTranscodedMedia(req, res, filePath, options) {
       ffmpegProcess.kill('SIGKILL')
     }
   }
-  const removeListeners = () => {
+  const removeDisconnectListeners = () => {
     res.off('close', cleanup)
     req.off('close', cleanup)
+  }
+  const onStreamClose = () => {
     stream.off('error', onError)
-    stream.off('end', removeListeners)
-    stream.off('close', removeListeners)
-    ffmpegProcess.off('exit', removeListeners)
+    removeDisconnectListeners()
+  }
+  const onProcessClose = () => {
+    removeDisconnectListeners()
   }
   /** @param {Error} error */
   const onError = (error) => {
@@ -64,9 +67,8 @@ function streamTranscodedMedia(req, res, filePath, options) {
   res.on('close', cleanup)
   req.on('close', cleanup)
   stream.on('error', onError)
-  stream.on('end', removeListeners)
-  stream.on('close', removeListeners)
-  ffmpegProcess.on('exit', removeListeners)
+  stream.once('close', onStreamClose)
+  ffmpegProcess.once('close', onProcessClose)
   stream.pipe(res)
 }
 
