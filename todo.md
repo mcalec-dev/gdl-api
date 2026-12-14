@@ -8,18 +8,14 @@
   - `async`
   - `sitemap`
   - `rollup`
-  - `slugify`
   - `express-bearer-token` or `express-jwt`
-  - `debug`
   - `xss`
-  - `email-addresses` (RFC 5322)
-  - `emailvalid`
   - `tough-cookie` (RFC 6265)
   - `negotiator` or `content-type` or `accepts` (RFC 6838 & 7231 & 9110)
-  - `http-problem-details` (RFC 7807)
   - `http-errors`
   - `ipaddr.js` (RFC 791 & 4291 & 5952)
   - `luxon` or `date-fns` (RFC 3339 & 8601)
+  - `chart.js` (frontend)
 - app using native frameworks
 - search autocomplete for frontend
 - implement google oauth
@@ -29,16 +25,16 @@
 - replace the separate `:uuid` endpoint with model specific uuid endpoints that return the related database entry ex. `/files/:uuid` or `/directories/:uuid`
 - add persistent "Last Accessed" and "Last Scanned" timestamps to file and directory models, update them from access and scan workflows, and use them for cleanup/management
 - cron tasks for:
-  - file integrity and duplicate checks
+  - duplicate file checks
   - processing gallery-dl imports and retries
   - purging expired cache entries after cache invalidation support is added
   - queued metadata and MIME/hash processing
-  - sidecar metadata file checks and updates
+  - sidecar metadata file checks
 - use `create-torrent` and `parse-torrent` to generate `.torrent` files for `/files/<path-to-file>/torrent` and `/files/<path-to-folder>/torrent`
 - add cache control configuration for `sendResponse`
 
-- bug with files cron task deleting all records for a cleanup, counting them as "stale" when they are not, needs to be fixed
 - allow videos to be converted into gif format via `?gif=true` query param on `/files` endpoint
-
-- add a `?page=1&limit=100` query param to `/files` endpoint for paginated results (opposite for if client wants to get all results at once)
-- proper `?transcode=true` query param for `/files` endpoint to transcode videos into a more compatible format (ex. mp4) for streaming
+- remove the heavy `validator` package that does email validation with a smaller RFC compliant package like `email-addresses` (RFC 5322)
+- regression tests and tests in general
+- fix user modified since it should update the cookie expire date and sessions modified date too
+- public folder can be its own docker volume/folder
