@@ -1,32 +1,25 @@
 /**
- * Returns a user-facing string without exposing absent values as text.
- *
- * @param {unknown} value Value received from an API response or the DOM.
- * @param {string} [fallback=''] Text to use when the value is absent.
- * @returns {string} A trimmed display value.
+ * @param {unknown} value
+ * @param {string} [fallback='']
+ * @returns {string}
  */
 export function toDisplayText(value, fallback = '') {
   if (value === null || value === undefined) return fallback
-
   const text = String(value).trim()
   return text && text !== 'null' && text !== 'undefined' ? text : fallback
 }
 
 /**
- * Normalizes an identifier received from markup or an API response.
- *
- * @param {unknown} value Candidate identifier.
- * @returns {string} A nonempty identifier, or an empty string when invalid.
+ * @param {unknown} value
+ * @returns {string}
  */
 export function normalizeIdentifier(value) {
   return toDisplayText(value)
 }
 
 /**
- * Escapes text for use in an HTML string.
- *
- * @param {unknown} value Text to escape.
- * @returns {string} Escaped HTML text.
+ * @param {unknown} value
+ * @returns {string}
  */
 export function escapeHtml(value) {
   const element = document.createElement('div')
@@ -35,25 +28,20 @@ export function escapeHtml(value) {
 }
 
 /**
- * Extracts a normalized extension from a file name or path.
- *
- * @param {unknown} value File name or path.
- * @returns {string} The extension without a leading dot.
+ * @param {unknown} value
+ * @returns {string}
  */
 export function getFileExtension(value) {
   const text = toDisplayText(value)
   const fileName = text.split(/[\\/]/).pop() || ''
   const separator = fileName.lastIndexOf('.')
-
   if (separator <= 0 || separator === fileName.length - 1) return ''
   return fileName.slice(separator + 1).toLowerCase()
 }
 
 /**
- * Escapes a value for use in a CSS selector attribute value.
- *
- * @param {unknown} value Selector value.
- * @returns {string} A CSS-safe attribute value.
+ * @param {unknown} value
+ * @returns {string}
  */
 export function escapeSelectorValue(value) {
   const text = toDisplayText(value)

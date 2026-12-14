@@ -8,19 +8,15 @@ import { getAppUrl } from './url.js'
  */
 
 /**
- * Checks whether a value is an object-shaped response payload.
- *
- * @param {unknown} value Candidate response value.
- * @returns {value is Record<string, unknown>} Whether value is a record.
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
  */
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
 /**
- * Retrieves selectable pools for the add-to-pool UI.
- *
- * @returns {Promise<PoolOption[]>} Pools with valid UUIDs and names.
+ * @returns {Promise<PoolOption[]>}
  */
 export async function fetchPools() {
   const payload = await requestJson(getAppUrl('/api/pool?limit=200'), {
@@ -31,7 +27,6 @@ export async function fetchPools() {
     : isRecord(payload) && Array.isArray(payload.results)
       ? payload.results
       : []
-
   return candidates.flatMap((pool) => {
     if (!isRecord(pool)) return []
     const uuid = normalizeIdentifier(pool.uuid)
@@ -41,12 +36,10 @@ export async function fetchPools() {
 }
 
 /**
- * Adds a file to an existing pool.
- *
- * @param {unknown} poolUuid Pool UUID.
- * @param {unknown} fileUuid File UUID.
- * @returns {Promise<unknown>} API response payload.
- * @throws {Error} When either identifier is invalid or the request fails.
+ * @param {unknown} poolUuid
+ * @param {unknown} fileUuid
+ * @returns {Promise<unknown>}
+ * @throws {Error}
  */
 export async function addToPool(poolUuid, fileUuid) {
   const normalizedPoolUuid = normalizeIdentifier(poolUuid)
@@ -56,7 +49,6 @@ export async function addToPool(poolUuid, fileUuid) {
       'Pool UUID and file UUID are required to add a file to a pool'
     )
   }
-
   return requestJson(
     getAppUrl(`/api/pool/${encodeURIComponent(normalizedPoolUuid)}/files`),
     {
@@ -69,12 +61,10 @@ export async function addToPool(poolUuid, fileUuid) {
 }
 
 /**
- * Creates a pool and adds one file to it.
- *
- * @param {unknown} poolName New pool name.
- * @param {unknown} fileUuid File UUID.
- * @returns {Promise<unknown>} API response payload.
- * @throws {Error} When the input is invalid or the request fails.
+ * @param {unknown} poolName
+ * @param {unknown} fileUuid
+ * @returns {Promise<unknown>}
+ * @throws {Error}
  */
 export async function createPoolAndAdd(poolName, fileUuid) {
   const normalizedPoolName = toDisplayText(poolName)
@@ -82,7 +72,6 @@ export async function createPoolAndAdd(poolName, fileUuid) {
   if (!normalizedPoolName || !normalizedFileUuid) {
     throw new Error('Pool name and file UUID are required')
   }
-
   return requestJson(getAppUrl('/api/pool'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -95,25 +84,20 @@ export async function createPoolAndAdd(poolName, fileUuid) {
 }
 
 /**
- * Opens a self-contained dialog for adding a file to an existing or new pool.
- *
- * @param {unknown} fileUuid File UUID.
- * @returns {Promise<void>} Resolves after the dialog is initialized.
- * @throws {Error} When the file UUID is invalid.
+ * @param {unknown} fileUuid
+ * @returns {Promise<void>}
+ * @throws {Error}
  */
 export async function openAddToPoolModal(fileUuid) {
   const normalizedFileUuid = normalizeIdentifier(fileUuid)
   if (!normalizedFileUuid) throw new Error('A valid file UUID is required')
-
   document.getElementById('add-to-pool-backdrop')?.remove()
-
   const backdrop = document.createElement('div')
   backdrop.id = 'add-to-pool-backdrop'
   backdrop.setAttribute('role', 'dialog')
   backdrop.setAttribute('aria-modal', 'true')
   backdrop.style.cssText =
     'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65)'
-
   const dialog = document.createElement('div')
   dialog.style.cssText =
     'width:min(560px,92vw);max-height:88vh;overflow:auto;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:16px;background:rgba(14,14,16,.95);color:#fff;box-shadow:0 12px 36px rgba(0,0,0,.45)'
@@ -122,10 +106,8 @@ export async function openAddToPoolModal(fileUuid) {
     <p style="margin:0 0 12px;opacity:.85">Choose an existing pool or create a new one for this file.</p>
     <div id="add-to-pool-content">Loading pools…</div>
   `
-
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
-
   /** @returns {void} */
   const close = () => {
     document.removeEventListener('keydown', onKeyDown)
@@ -139,10 +121,8 @@ export async function openAddToPoolModal(fileUuid) {
   backdrop.addEventListener('click', (event) => {
     if (event.target === backdrop) close()
   })
-
   const content = dialog.querySelector('#add-to-pool-content')
   if (!(content instanceof HTMLElement)) return
-
   try {
     const pools = await fetchPools()
     const options = pools
@@ -171,7 +151,6 @@ export async function openAddToPoolModal(fileUuid) {
         </div>
       </form>
     `
-
     const form = content.querySelector('#add-to-pool-form')
     const poolSelect = content.querySelector('#pool-select')
     const newPoolName = content.querySelector('#new-pool-name')
@@ -188,14 +167,12 @@ export async function openAddToPoolModal(fileUuid) {
     ) {
       throw new Error('The add-to-pool dialog could not be initialized')
     }
-
     cancelButton.addEventListener('click', close)
     form.addEventListener('submit', async (event) => {
       event.preventDefault()
       submitButton.disabled = true
       submitButton.textContent = 'Saving…'
       errorElement.textContent = ''
-
       try {
         const selectedPoolUuid = normalizeIdentifier(poolSelect.value)
         if (selectedPoolUuid) {

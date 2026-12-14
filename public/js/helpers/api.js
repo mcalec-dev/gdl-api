@@ -5,14 +5,11 @@ import { getAppUrl } from './url.js'
  * @typedef {Record<string, unknown>} JsonRecord
  */
 
-/**
- * Error returned when an API response has a non-success HTTP status.
- */
 export class ApiError extends Error {
   /**
-   * @param {string} message Display-safe error message.
-   * @param {number} status HTTP status code.
-   * @param {unknown} [payload=null] Parsed response body.
+   * @param {string} message
+   * @param {number} status
+   * @param {unknown} [payload=null]
    */
   constructor(message, status, payload = null) {
     super(message)
@@ -23,10 +20,8 @@ export class ApiError extends Error {
 }
 
 /**
- * Checks whether a value is an object-shaped JSON response.
- *
- * @param {unknown} value Candidate value.
- * @returns {value is JsonRecord} Whether value is a JSON object.
+ * @param {unknown} value
+ * @returns {value is JsonRecord}
  */
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -36,11 +31,9 @@ function isRecord(value) {
 let iconsRequest = null
 
 /**
- * Retrieves the first usable error message from a response body.
- *
- * @param {unknown} payload Parsed response body.
- * @param {number} status HTTP status code.
- * @returns {string} Display-safe error message.
+ * @param {unknown} payload
+ * @param {number} status
+ * @returns {string}
  */
 function getResponseErrorMessage(payload, status) {
   if (isRecord(payload)) {
@@ -52,10 +45,8 @@ function getResponseErrorMessage(payload, status) {
 }
 
 /**
- * Parses an API response body safely, including HTTP 204 and empty responses.
- *
- * @param {Response} response Fetch response.
- * @returns {Promise<unknown>} Parsed JSON, response text, or null for an empty body.
+ * @param {Response} response
+ * @returns {Promise<unknown>}
  */
 export async function parseResponseBody(response) {
   if (
@@ -64,10 +55,8 @@ export async function parseResponseBody(response) {
   ) {
     return null
   }
-
   const text = await response.text()
   if (!text.trim()) return null
-
   try {
     return JSON.parse(text)
   } catch {
@@ -76,17 +65,14 @@ export async function parseResponseBody(response) {
 }
 
 /**
- * Performs a fetch request and raises a typed error for unsuccessful responses.
- *
- * @param {RequestInfo | URL} input Request URL or Request object.
- * @param {RequestInit} [init] Fetch options.
- * @returns {Promise<unknown>} Parsed response body, including null for HTTP 204.
- * @throws {ApiError} When the server responds with a non-success status.
+ * @param {RequestInfo | URL} input
+ * @param {RequestInit} [init]
+ * @returns {Promise<unknown>}
+ * @throws {ApiError}
  */
 export async function requestJson(input, init = {}) {
   const response = await fetch(input, init)
   const payload = await parseResponseBody(response)
-
   if (!response.ok) {
     throw new ApiError(
       getResponseErrorMessage(payload, response.status),
@@ -94,14 +80,11 @@ export async function requestJson(input, init = {}) {
       payload
     )
   }
-
   return payload
 }
 
 /**
- * Fetches the API root metadata and returns a usable display name.
- *
- * @returns {Promise<string>} Site name, or an empty string when unavailable.
+ * @returns {Promise<string>}
  */
 export async function getName() {
   try {
@@ -115,9 +98,7 @@ export async function getName() {
 }
 
 /**
- * Fetches the icon catalog used by frontend pages.
- *
- * @returns {Promise<JsonRecord>} Icon catalog, or an empty object when unavailable.
+ * @returns {Promise<JsonRecord>}
  */
 export async function getIcons() {
   if (!iconsRequest) {
@@ -131,12 +112,9 @@ export async function getIcons() {
 }
 
 /**
- * Resolves an icon alias from either a top-level catalog key or a dot-delimited
- * nested key such as `nav.copy`.
- *
- * @param {JsonRecord} icons Icon catalog.
- * @param {string} alias Colon-delimited alias without its colons.
- * @returns {string} SVG markup, or an empty string when unavailable.
+ * @param {JsonRecord} icons
+ * @param {string} alias
+ * @returns {string}
  */
 function getIconAlias(icons, alias) {
   /** @type {unknown} */
@@ -149,10 +127,8 @@ function getIconAlias(icons, alias) {
 }
 
 /**
- * Replaces known colon-delimited emoji aliases with their icon markup.
- *
- * @param {string} text Escaped text containing optional aliases.
- * @returns {Promise<string>} Text with available aliases replaced.
+ * @param {string} text
+ * @returns {Promise<string>}
  */
 export async function parseEmojis(text) {
   const icons = await getIcons()
@@ -163,16 +139,13 @@ export async function parseEmojis(text) {
 }
 
 /**
- * Fetches one resource by UUID while validating its public API type.
- *
- * @param {unknown} uuid Resource UUID.
- * @param {'file' | 'directory'} [type='file'] Resource type.
- * @returns {Promise<unknown | null>} Resource payload, or null when unavailable.
+ * @param {unknown} uuid
+ * @param {'file' | 'directory'} [type='file']
+ * @returns {Promise<unknown | null>}
  */
 export async function getByUUID(uuid, type = 'file') {
   const normalizedUuid = normalizeIdentifier(uuid)
   if (!normalizedUuid || !['file', 'directory'].includes(type)) return null
-
   try {
     return await requestJson(
       getAppUrl(`/api/uuid/${encodeURIComponent(normalizedUuid)}/${type}`),
@@ -184,9 +157,7 @@ export async function getByUUID(uuid, type = 'file') {
 }
 
 /**
- * Checks whether the current browser session is authenticated.
- *
- * @returns {Promise<boolean>} True for an authenticated session.
+ * @returns {Promise<boolean>}
  */
 export async function isAuthenticated() {
   try {
