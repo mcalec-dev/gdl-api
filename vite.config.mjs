@@ -10,6 +10,7 @@ export default defineConfig(({ command }) => ({
   input: {
     admin: resolve(root, 'public/js/admin.js'),
     announcements: resolve(root, 'public/js/announcements.js'),
+    contextmenu: resolve(root, 'public/js/contextmenu.js'),
     dashboard: resolve(root, 'public/js/dashboard.js'),
     files: resolve(root, 'public/js/files.js'),
     login: resolve(root, 'public/js/login.js'),
