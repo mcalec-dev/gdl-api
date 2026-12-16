@@ -24,8 +24,6 @@
     "typecheck": "npm run typecheck:api && npm run typecheck:public",
     "typecheck:api": "tsc -p ./tsconfig.json --noEmit",
     "typecheck:public": "tsc -p ./public/tsconfig.json --noEmit",
-    "dev:frontend": "cd frontend && npm run dev",
-    "build:frontend": "cd frontend && npm run build",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "licenses": "license-report --only=prod > public/json/licenses.json"
   },
