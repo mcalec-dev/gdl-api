@@ -9,6 +9,12 @@ declare global {
   }
 }
 
+declare module 'express' {
+  interface Request {
+    oauthSessionUuid?: string
+  }
+}
+
 declare module 'express-session' {
   interface SessionData {
     uuid?: string
