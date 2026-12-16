@@ -6,6 +6,7 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig(({ command }) => ({
   appType: 'custom',
+  publicDir: false,
   base: command === 'build' ? './' : '/',
   input: {
     admin: resolve(root, 'public/js/admin.js'),
