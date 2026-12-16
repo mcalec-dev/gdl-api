@@ -20,7 +20,6 @@ const log = require('./utils/logHandler')
 const sendResponse = require('./utils/resUtils')
 const { startCron, stopCron } = require('./utils/cron')
 const BodyParser = require('body-parser')
-const rateLimit = require('express-rate-limit')
 const {
   NODE_ENV,
   PORT,
@@ -174,25 +173,28 @@ async function renderApp() {
 async function initApp() {
   app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
   app.use(setReqVars)
-  app.use(require('cors')())
+  app.use(
+    require('cors')({
+      origin: '*',
+      maxAge: 86400,
+    })
+  )
   app.use(BodyParser.urlencoded({ extended: true }))
   app.use(BodyParser.json())
   app.use(
-    // @ts-ignore - no type declarations
-    rateLimit({
+    require('express-rate-limit').default({
       windowMs: RATE_LIMIT_WINDOW,
       max: RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
       validate: {
         trustProxy: true,
-        xForwardedForHeader: 'x-forwarded-for',
+        xForwardedForHeader: true,
       },
     })
   )
   if (NODE_ENV === 'development' || NODE_ENV === 'testing') {
-    // @ts-ignore - no type declarations
-    require('morgan-body')(app, {
+    require('morgan-body').default(app, {
       noColors: false,
       prettify: true,
       includeNewLine: true,
@@ -270,7 +272,6 @@ async function initApp() {
     })
   )
   app.use(
-    // @ts-ignore - no type declarations
     require('serve-favicon')(path.join(__dirname, 'public', 'favicon.ico'))
   )
   app.use((req, res, next) => {
