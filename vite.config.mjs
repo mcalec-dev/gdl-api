@@ -26,7 +26,7 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     strictPort: true,
     cors: {
-      origin: process.env.VITE_BACKEND_ORIGIN || 'http://localhost:3000',
+      origin: process.env.VITE_BACKEND_ORIGIN || 'http://localhost:3030',
     },
   },
   build: {
