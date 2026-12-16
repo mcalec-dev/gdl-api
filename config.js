@@ -220,10 +220,14 @@ function validateBasePath(basePath) {
     throw new Error('BASE_PATH must start with a forward slash (/)')
   }
   if (trimmed.length > 1 && trimmed.endsWith('/')) {
-    throw new Error('BASE_PATH must not end with a forward slash (/) unless it is just "/"')
+    throw new Error(
+      'BASE_PATH must not end with a forward slash (/) unless it is just "/"'
+    )
   }
   if (trimmed.includes('//')) {
-    throw new Error('BASE_PATH must not contain consecutive forward slashes (//)')
+    throw new Error(
+      'BASE_PATH must not contain consecutive forward slashes (//)'
+    )
   }
   if (trimmed.includes(' ')) {
     throw new Error('BASE_PATH must not contain spaces')
@@ -232,7 +236,9 @@ function validateBasePath(basePath) {
     throw new Error('BASE_PATH must not contain backslashes (\\)')
   }
   if (trimmed.includes('..')) {
-    throw new Error('BASE_PATH must not contain ".." to prevent directory traversal')
+    throw new Error(
+      'BASE_PATH must not contain ".." to prevent directory traversal'
+    )
   }
   if (trimmed === '/') return ''
   return trimmed ? trimmed : ''
