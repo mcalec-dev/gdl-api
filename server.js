@@ -57,6 +57,7 @@ const VITE_ENTRIES = [
   'search',
   'settings',
   'stats',
+  'modal',
 ]
 
 async function initSwagger() {

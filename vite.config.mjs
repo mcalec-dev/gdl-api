@@ -15,6 +15,7 @@ export default defineConfig(({ command }) => ({
     dashboard: resolve(root, 'public/js/dashboard.js'),
     files: resolve(root, 'public/js/files.js'),
     login: resolve(root, 'public/js/login.js'),
+    modal: resolve(root, 'public/js/modal.js'),
     navbar: resolve(root, 'public/js/navbar.js'),
     pools: resolve(root, 'public/js/pools.js'),
     random: resolve(root, 'public/js/random.js'),
