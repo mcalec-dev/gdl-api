@@ -19,6 +19,7 @@ const helmet = require('helmet').default
 const log = require('./utils/logHandler')
 const sendResponse = require('./utils/resUtils')
 const { startCron, stopCron } = require('./utils/cron')
+const { getViteConfig } = require('./utils/vite')
 const BodyParser = require('body-parser')
 const {
   NODE_ENV,
@@ -98,6 +99,7 @@ async function webVars() {
     url: await HOST,
     image: '/svg/nodejs.svg',
     basePath: BASE_PATH,
+    vite: getViteConfig(),
   }
 }
 
