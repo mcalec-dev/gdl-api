@@ -30,7 +30,10 @@ const chalk = require('chalk')
 const server = require('http').createServer(app)
 const swaggerUi = require('swagger-ui-express')
 const helmet = require('helmet').default
-const morganBody = require('morgan-body')
+const morganBody =
+  /** @type {(app: import('express').Application, options?: object) => void} */ (
+    /** @type {unknown} */ (require('morgan-body'))
+  )
 const expressRateLimit = require('express-rate-limit').default
 const expressUserAgent = require('express-useragent').default
 const lusca = require('lusca')
