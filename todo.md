@@ -38,3 +38,4 @@
 - regression tests and tests in general
 - fix user modified since it should update the cookie expire date and sessions modified date too
 - public folder can be its own docker volume/folder
+- migrate to vite for frontend build system
