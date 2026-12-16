@@ -1,5 +1,19 @@
 const express = require('express')
 const session = require('express-session')
+const {
+  NODE_ENV,
+  PORT,
+  NAME,
+  HOST,
+  BIND,
+  BASE_PATH,
+  BASE_DIR,
+  SESSION_SECRET,
+  MONGODB_URL,
+  COOKIE_MAX_AGE,
+  RATE_LIMIT_WINDOW,
+  RATE_LIMIT_MAX,
+} = /** @type {any} */ (require('./config'))
 const { isbot } = require('isbot')
 const { setReqVars } = require('./utils/requestUtils')
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
@@ -21,20 +35,6 @@ const sendResponse = require('./utils/resUtils')
 const { startCron, stopCron } = require('./utils/cron')
 const { getViteConfig } = require('./utils/vite')
 const BodyParser = require('body-parser')
-const {
-  NODE_ENV,
-  PORT,
-  NAME,
-  HOST,
-  BIND,
-  BASE_PATH,
-  BASE_DIR,
-  SESSION_SECRET,
-  MONGODB_URL,
-  COOKIE_MAX_AGE,
-  RATE_LIMIT_WINDOW,
-  RATE_LIMIT_MAX,
-} = /** @type {any} */ (require('./config'))
 
 async function initSwagger() {
   try {
