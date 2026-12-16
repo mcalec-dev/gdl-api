@@ -13,6 +13,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "npm run build && nodemon .",
+    "dev:vite": "npm run build && vite dev",
     "start": "node server.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -20,7 +21,8 @@
     "format:fix": "prettier . --write --config .prettierrc",
     "tailwind:minify": "tailwindcss -c ./tailwind.config.js -o ./public/css/min/tailwind.min.css --minify",
     "minify": "node ./utils/minify.js",
-    "build": "npm run tailwind:minify && npm run minify",
+    "build": "npm run tailwind:minify && npm run minify && npm run build:frontend && npm run licenses",
+    "build:frontend": "vite build",
     "typecheck": "npm run typecheck:api && npm run typecheck:public",
     "typecheck:api": "tsc -p ./tsconfig.json --noEmit",
     "typecheck:public": "tsc -p ./public/tsconfig.json --noEmit",
@@ -115,7 +117,8 @@
     "prettier": "^3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "^4",
-    "typescript": "^6"
+    "typescript": "^6",
+    "vite": "^8.4.4"
   },
   "allowScripts": {
     "bcrypt": true,

@@ -110,7 +110,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['tasks/**/*.mjs'],
+    files: ['**/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
