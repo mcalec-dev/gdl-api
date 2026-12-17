@@ -86,8 +86,5 @@
   - determine the minimum supported Node.js version for distribution
 
 - finish MIME handling throughout the file-serving pipeline:
-  - centralize MIME detection and normalization through `utils/file/mimeAndHash.js`
   - use detected MIME types instead of extension-only fallbacks
-  - explicitly set output MIME types for transformed images and GIF conversions
-  - verify MIME types for audio/video transcoding and streamed downloads
   - preserve `X-Content-Type-Options: nosniff`
