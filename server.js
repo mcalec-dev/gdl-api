@@ -38,7 +38,6 @@ const expressRateLimit = require('express-rate-limit').default
 const expressUserAgent = require('express-useragent').default
 const lusca = require('lusca')
 const cors = require('cors')
-const cookieParser = require('cookie-parser')
 const favicon = require('serve-favicon')
 const log = require('./utils/logHandler')
 const sendResponse = require('./utils/resUtils')
