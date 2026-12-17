@@ -24,6 +24,7 @@ const {
   shutdownSessionStore,
 } = require('./utils/sessionStore')
 const { enforceActiveSession } = require('./utils/authUtils')
+const { allowedCorsOrigins } = require('./utils/urlUtils')
 const passport = require('./utils/passport')
 const path = require('path')
 const chalk = require('chalk')
@@ -212,7 +213,7 @@ async function initApp() {
   app.use(setReqVars)
   app.use(
     cors({
-      origin: '*',
+      origin: allowedCorsOrigins(),
       maxAge: 86400,
     })
   )

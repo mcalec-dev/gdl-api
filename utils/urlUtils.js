@@ -1,9 +1,6 @@
 const config = require('../config')
-const BASE_PATH = config.BASE_PATH
-const HOST = config.HOST
 const encodeurl = require('encodeurl')
-const normalizeUrlModule =
-  require('normalize-url').default || require('normalize-url')
+const normalizeURL = require('normalize-url').default
 const { toForwardSlash } = require('./pathUtils')
 
 /** @param {unknown} value */
@@ -14,7 +11,7 @@ function normalizeSlashes(value) {
 }
 
 function getBasePath() {
-  return typeof BASE_PATH === 'string' ? BASE_PATH : ''
+  return typeof config.BASE_PATH === 'string' ? config.BASE_PATH : ''
 }
 
 /** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req */
@@ -36,7 +33,7 @@ function decodeWithPlus(value, decoder) {
 async function resolveHost(req) {
   const host = typeof req?.headers?.host === 'string' ? req.headers.host : ''
   if (host) return host
-  return Promise.resolve(HOST)
+  return Promise.resolve(config.HOST)
 }
 
 /** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req @param {string} suffix */
@@ -48,7 +45,7 @@ async function buildReqUrl(req, suffix = '') {
 /** @param {string} url */
 function normalizeUrl(url) {
   try {
-    return normalizeUrlModule(String(url || ''))
+    return normalizeURL(String(url || ''))
   } catch {
     return normalizeSlashes(url)
   }
@@ -104,6 +101,40 @@ async function getHostUrl(req) {
   return buildReqUrl(req)
 }
 
+/**
+ * @returns {import('cors').CorsOptions['origin']}
+ */
+function allowedCorsOrigins() {
+  const protocol = config.NODE_ENV === 'production' ? 'https:' : 'http:'
+  const allowedOrigins = new Set([
+    new URL(`${protocol}//${config.HOST}`).origin,
+    ...(Array.isArray(config.CORS_ALLOWED_ORIGINS)
+      ? config.CORS_ALLOWED_ORIGINS.map((value) => {
+          if (typeof value !== 'string') {
+            throw new TypeError('CORS origins must be strings')
+          }
+          const url = new URL(value)
+          if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            url.username ||
+            url.password
+          ) {
+            throw new Error(`Invalid CORS origin: ${value}`)
+          }
+          return url.origin
+        })
+      : []),
+  ])
+  return (origin, callback) => {
+    if (!origin) return callback(null, true)
+    try {
+      return callback(null, allowedOrigins.has(new URL(origin).origin))
+    } catch {
+      return callback(null, false)
+    }
+  }
+}
+
 module.exports = {
   normalizeUrl,
   normalizeUrlPath,
@@ -115,4 +146,5 @@ module.exports = {
   constructApiUrl,
   getApiUrl,
   getHostUrl,
+  allowedCorsOrigins,
 }

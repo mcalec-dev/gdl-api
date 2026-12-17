@@ -292,6 +292,14 @@ const schema = {
     type: 'string',
   },
   SESSION_SECRET: { env: 'SESSION_SECRET', parse: (v) => v, type: 'string' },
+  CORS_ALLOWED_ORIGINS: {
+    env: 'CORS_ALLOWED_ORIGINS',
+    parse: (v) =>
+      typeof v === 'string' && v.trim()
+        ? parseJsonArrayEnv(v, 'CORS_ALLOWED_ORIGINS')
+        : [],
+    type: 'array',
+  },
   COOKIE_MAX_AGE: {
     env: 'COOKIE_MAX_AGE',
     parse: (v) => parseMsEnv(v, 'COOKIE_MAX_AGE'),
