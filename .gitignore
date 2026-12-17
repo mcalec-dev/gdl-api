@@ -10,6 +10,7 @@ yarn.lock
 todo.md
 
 dist/
+build/
 node_modules/
 min/
 logs/

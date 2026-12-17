@@ -1,14 +1,11 @@
 const mongoose = require('mongoose')
+const { createPathsField } = require('./schemaFields')
 module.exports = mongoose.model(
   'Directory',
   new mongoose.Schema(
     {
       name: { type: String, required: true, index: true },
-      paths: {
-        local: { type: String, required: true, index: true },
-        relative: { type: String, required: true, index: true },
-        remote: { type: String, required: true, index: true },
-      },
+      paths: createPathsField(),
       size: { type: Number, required: true, index: true },
       collection: { type: String, required: true, index: true },
       author: { type: String, required: false, index: true },

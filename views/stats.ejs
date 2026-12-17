@@ -128,7 +128,7 @@
       </div>
       <div id="refresh-time" class="mt-4 w-full text-center text-xs text-gray-400"></div>
     </div>
-    <script type="module" src="<%= basePath || '' %>/js/min/stats.js"></script>
+    <%- include('partials/vite-entry', { entry: 'stats' }) %>
     <%- include('partials/bg') %>
   </body>
 </html>

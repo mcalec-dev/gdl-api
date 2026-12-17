@@ -26,6 +26,7 @@ router.get('/', cacheControl('privateVeryShort'), async (req, res) => {
       announcements: baseURL + '/user/announcements',
       dashboard: baseURL + '/user/dashboard',
       color: baseURL + '/user/color',
+      session: baseURL + '/user/session',
     },
   })
 })

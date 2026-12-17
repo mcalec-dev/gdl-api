@@ -5,6 +5,7 @@ const uuid = require('uuid')
 const log = require('../logHandler')
 const {
   normalizePath,
+  toForwardSlash,
   buildPaths,
   deriveCollectionAuthor,
 } = require('../pathUtils')
@@ -15,8 +16,7 @@ const File = require('../../models/File')
 const { getStoredSize } = require('./listing')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile, isSidecarObject } = require('./sidecar')
-const { invalidateFileMetadataCache } = require('./metadataCache')
-const { invalidatePaginationCache } = require('./paginationCache')
+const { invalidatePathCaches } = require('./cacheInvalidation')
 const HASH_PENDING_META_KEY = '__gdlHashPending'
 
 /** @param {unknown} hash */
@@ -63,21 +63,6 @@ function hasChangedFields(record, update) {
         : stored
     return !isDeepStrictEqual(current, value)
   })
-}
-
-/** @param {string} localPath @param {string} relativePath @param {boolean} [isDirectory] */
-async function invalidatePathCaches(
-  localPath,
-  relativePath,
-  isDirectory = false
-) {
-  const invalidations = [invalidatePaginationCache(path.dirname(localPath))]
-  if (isDirectory) {
-    invalidations.push(invalidatePaginationCache(localPath))
-  } else {
-    invalidations.push(invalidateFileMetadataCache(relativePath))
-  }
-  await Promise.all(invalidations)
 }
 
 /** @type {Promise<void> | null} */
@@ -319,9 +304,9 @@ async function upsertAccessedItem(realPath) {
   try {
     const stats = await fs.stat(realPath)
     const name = path.basename(realPath)
-    const relative = path
-      .relative(path.resolve(BASE_DIR), realPath)
-      .replace(/\\/g, '/')
+    const relative = toForwardSlash(
+      path.relative(path.resolve(BASE_DIR), realPath)
+    )
     const paths = buildPaths(BASE_DIR, relative, BASE_PATH)
     const remote = paths?.remote
     const local = paths?.local || normalizePath(realPath)
@@ -444,9 +429,9 @@ async function deleteEntry(realPath, isDirectory) {
         Directory.findOneAndDelete({ 'paths.local': realPath }),
       ])
     }
-    const relativePath = path
-      .relative(path.resolve(BASE_DIR), realPath)
-      .replace(/\\/g, '/')
+    const relativePath = toForwardSlash(
+      path.relative(path.resolve(BASE_DIR), realPath)
+    )
     await invalidatePathCaches(realPath, relativePath, isDirectory !== false)
   } catch (error) {
     log.error('Error deleting DB entry:', error)

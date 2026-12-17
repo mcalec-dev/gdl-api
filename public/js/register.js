@@ -48,8 +48,8 @@ async function init() {
       showError('Passwords do not match')
       return
     }
-    showLoading(true)
-    hideError()
+    setFormLoading(loadingDiv, true)
+    hideFormError(errorDiv)
     try {
       await submitJsonForm(utils.getAppUrl('/api/auth/register'), {
         username,
@@ -61,24 +61,12 @@ async function init() {
       utils.handleError(error, 'Registration failed')
       showError(error)
     } finally {
-      showLoading(false)
+      setFormLoading(loadingDiv, false)
     }
   }
   /** @param {unknown} error @returns {void} */
   function showError(error) {
     showFormError(errorDiv, error, 'Registration failed')
-  }
-  /**
-   * Hides the inline registration error.
-   *
-   * @returns {void}
-   */
-  function hideError() {
-    hideFormError(errorDiv)
-  }
-  /** @param {boolean} show @returns {void} */
-  function showLoading(show) {
-    setFormLoading(loadingDiv, show)
   }
   registerForm.addEventListener('submit', async (e) => {
     await handleRegister(/** @type {SubmitEvent} */ (e))

@@ -1,6 +1,3 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const User = require('../../../models/User')
 const bcrypt = require('bcrypt')
@@ -77,7 +74,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
           useragent: String(getRequestUserAgent(req)),
         })
         await user.save()
-        const session = /** @type {SessionWithUuid} */ (req.session)
+        const session = req.session
         session.uuid = uuid
         session.save((saveErr) => {
           if (saveErr) {

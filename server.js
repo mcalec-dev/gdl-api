@@ -1,26 +1,5 @@
 const express = require('express')
 const session = require('express-session')
-const { isbot } = require('isbot')
-const { setReqVars } = require('./utils/requestUtils')
-const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
-const app = express()
-const packageMetadata = require('./package.json')
-const {
-  initSessionStore,
-  shutdownSessionStore,
-} = require('./utils/sessionStore')
-const { enforceActiveSession } = require('./utils/authUtils')
-const passport = require('./utils/passport')
-const path = require('path')
-const chalk = require('chalk')
-const server = require('http').createServer(app)
-const swaggerUi = require('swagger-ui-express')
-const helmet = require('helmet').default
-const log = require('./utils/logHandler')
-const sendResponse = require('./utils/resUtils')
-const { startCron, stopCron } = require('./utils/cron')
-const BodyParser = require('body-parser')
-const rateLimit = require('express-rate-limit')
 const {
   NODE_ENV,
   PORT,
@@ -35,6 +14,54 @@ const {
   RATE_LIMIT_WINDOW,
   RATE_LIMIT_MAX,
 } = /** @type {any} */ (require('./config'))
+const { isbot } = require('isbot')
+const { setReqVars } = require('./utils/requestUtils')
+const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
+const app = express()
+const packageMetadata = require('./package.json')
+const {
+  initSessionStore,
+  shutdownSessionStore,
+} = require('./utils/sessionStore')
+const { enforceActiveSession } = require('./utils/authUtils')
+const { allowedCorsOrigins } = require('./utils/urlUtils')
+const passport = require('./utils/passport')
+const path = require('path')
+const chalk = require('chalk')
+const server = require('http').createServer(app)
+const swaggerUi = require('swagger-ui-express')
+const helmet = require('helmet').default
+const morganBody =
+  /** @type {(app: import('express').Application, options?: object) => void} */ (
+    /** @type {unknown} */ (require('morgan-body'))
+  )
+const RateLimit = require('express-rate-limit').default
+const UserAgent = require('express-useragent').default
+const lusca = require('lusca')
+const cors = require('cors')
+const favicon = require('serve-favicon')
+const log = require('./utils/logHandler')
+const sendResponse = require('./utils/resUtils')
+const { startCron, stopCron } = require('./utils/cron')
+const { getViteAssets, getViteConfig } = require('./utils/vite')
+const BodyParser = require('body-parser')
+
+const VITE_ENTRIES = [
+  'admin',
+  'announcements',
+  'contextmenu',
+  'dashboard',
+  'files',
+  'login',
+  'navbar',
+  'pools',
+  'random',
+  'register',
+  'search',
+  'settings',
+  'stats',
+  'modal',
+]
 
 async function initSwagger() {
   try {
@@ -89,6 +116,14 @@ async function initDB() {
 }
 
 async function webVars() {
+  const vite = getViteConfig()
+  const viteAssets = {}
+  if (!vite.enabled) {
+    const assets = await Promise.all(
+      VITE_ENTRIES.map(async (entry) => [entry, await getViteAssets(entry)])
+    )
+    Object.assign(viteAssets, Object.fromEntries(assets))
+  }
   return {
     title: NAME,
     description: packageMetadata.description || 'description',
@@ -99,6 +134,8 @@ async function webVars() {
     url: await HOST,
     image: '/svg/nodejs.svg',
     basePath: BASE_PATH,
+    vite,
+    viteAssets,
   }
 }
 
@@ -174,25 +211,28 @@ async function renderApp() {
 async function initApp() {
   app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
   app.use(setReqVars)
-  app.use(require('cors')())
+  app.use(
+    cors({
+      origin: allowedCorsOrigins(),
+      maxAge: 86400,
+    })
+  )
   app.use(BodyParser.urlencoded({ extended: true }))
   app.use(BodyParser.json())
   app.use(
-    // @ts-ignore - no type declarations
-    rateLimit({
+    RateLimit({
       windowMs: RATE_LIMIT_WINDOW,
       max: RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
       validate: {
         trustProxy: true,
-        xForwardedForHeader: 'x-forwarded-for',
+        xForwardedForHeader: true,
       },
     })
   )
   if (NODE_ENV === 'development' || NODE_ENV === 'testing') {
-    // @ts-ignore - no type declarations
-    require('morgan-body')(app, {
+    morganBody(app, {
       noColors: false,
       prettify: true,
       includeNewLine: true,
@@ -206,8 +246,7 @@ async function initApp() {
       immediateReqLog: true,
     })
   }
-  app.use(require('cookie-parser')())
-  app.use(require('express-useragent').express())
+  app.use(UserAgent.express())
   app.use(
     session({
       secret: SESSION_SECRET,
@@ -230,7 +269,7 @@ async function initApp() {
     })
   )
   app.use(
-    require('lusca')({
+    lusca({
       xframe: 'SAMEORIGIN',
       // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce
       csp: {
@@ -269,10 +308,7 @@ async function initApp() {
       },
     })
   )
-  app.use(
-    // @ts-ignore - no type declarations
-    require('serve-favicon')(path.join(__dirname, 'public', 'favicon.ico'))
-  )
+  app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')))
   app.use((req, res, next) => {
     if (req.useragent?.isBot || isbot(req.useragent?.source || '')) {
       log.debug('Bot/crawler detected:', req.useragent?.source)

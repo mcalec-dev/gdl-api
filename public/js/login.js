@@ -36,8 +36,8 @@ async function init() {
       showError('Username and password are required')
       return
     }
-    showLoading(true)
-    hideError()
+    setFormLoading(loadingDiv, true)
+    hideFormError(errorDiv)
     try {
       await submitJsonForm(utils.getAppUrl('/api/auth/login'), {
         username,
@@ -48,24 +48,12 @@ async function init() {
       utils.handleError(error, 'Login failed')
       showError(error)
     } finally {
-      showLoading(false)
+      setFormLoading(loadingDiv, false)
     }
   }
   /** @param {unknown} error @returns {void} */
   function showError(error) {
     showFormError(errorDiv, error, 'Login failed')
-  }
-  /**
-   * Hides the inline authentication error.
-   *
-   * @returns {void}
-   */
-  function hideError() {
-    hideFormError(errorDiv)
-  }
-  /** @param {boolean} show @returns {void} */
-  function showLoading(show) {
-    setFormLoading(loadingDiv, show)
   }
   loginForm.addEventListener('submit', async (e) => {
     await handleLogin(/** @type {SubmitEvent} */ (e))

@@ -1,6 +1,7 @@
 const log = require('../logHandler')
 const { getMimeType } = require('../file/mimeAndHash')
 const { spawnFfmpeg } = require('../ffmpeg/ffmpeg')
+const { ffmpegDiagnostics: diag } = require('../ffmpeg/diagnostics')
 /**
  * @typedef {'audio' | 'video' | 'video_audio'} TranscodeMode
  * @typedef {{mode: 'audio', audioCodec: string, container: string, muxer: string, extension: string} | {mode: 'video', videoCodec: string, container: string, muxer: string, extension: string} | {mode: 'video_audio', videoCodec: string, audioCodec: string, container: string, muxer: string, extension: string}} TranscodeOptions
@@ -389,15 +390,7 @@ function convertVideo(
     /** @type {import('child_process').ChildProcessWithoutNullStreams} */ (
       /** @type {unknown} */ (spawnFfmpeg(args))
     )
-  ffmpegProcess.on('error', (error) => {
-    log.error('FFmpeg process error:', error)
-  })
-  ffmpegProcess.stderr.on('data', (data) => {
-    const message = data.toString().trim()
-    if (message) {
-      log.debug('FFmpeg stderr:', message.slice(0, 200))
-    }
-  })
+  diag(ffmpegProcess)
   return { stream: ffmpegProcess.stdout, process: ffmpegProcess }
 }
 /**
@@ -415,15 +408,7 @@ function convertAudio(inputPath, audioCodec, container, muxer = container) {
     /** @type {import('child_process').ChildProcessWithoutNullStreams} */ (
       /** @type {unknown} */ (spawnFfmpeg(args))
     )
-  ffmpegProcess.on('error', (error) => {
-    log.error('FFmpeg process error:', error)
-  })
-  ffmpegProcess.stderr.on('data', (data) => {
-    const message = data.toString().trim()
-    if (message) {
-      log.debug('FFmpeg stderr:', message.slice(0, 200))
-    }
-  })
+  diag(ffmpegProcess)
   return { stream: ffmpegProcess.stdout, process: ffmpegProcess }
 }
 /**

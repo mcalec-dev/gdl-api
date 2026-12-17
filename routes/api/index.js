@@ -57,6 +57,8 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
       pool: String(baseURL + '/pool'),
       search: String(baseURL + '/search'),
       stats: String(baseURL + '/stats'),
+      upload: String(baseURL + '/upload'),
+      uuid: String(baseURL + '/uuid'),
     },
   })
 })

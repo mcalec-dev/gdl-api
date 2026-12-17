@@ -1,24 +1,29 @@
-const log = require('./logHandler')
 const { STATUS_CODES } = require('http')
+const log = require('./logHandler')
+
 /**
  * @param {import('express').Response} res
  * @param {number} status
  * @param {string | null} [message]
  */
 function validate(res, status, message = null) {
-  if (!res || !status)
-    throw new Error('Response and status are required to send a response')
-  if (!STATUS_CODES[status])
-    log.warn(`Status code ${status} isn't a valid status code.`)
-  if (message !== null && typeof message !== 'string')
-    throw new Error('Message must be a string if provided')
-  if (status >= 200 && status < 300 && message)
-    log.warn(`Status code ${status} shouldn't include a message.`)
-  if (status >= 400 && !message)
-    log.warn(`Status code ${status} should include a message.`)
-  if (status >= 400 && (status < 400 || status >= 600))
-    log.warn(`Status code ${status} shouldn't be used for errors.`)
+  if (
+    !res ||
+    typeof res.status !== 'function' ||
+    typeof res.json !== 'function' ||
+    typeof res.end !== 'function' ||
+    typeof res.type !== 'function'
+  ) {
+    throw new TypeError('Expected an Express response object')
+  }
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
+    throw new RangeError('Invalid HTTP status code')
+  }
+  if (message !== null && typeof message !== 'string') {
+    throw new TypeError('Message must be a string or null')
+  }
 }
+
 /**
  * @param {import('express').Response} res
  * @param {number} status
@@ -26,43 +31,92 @@ function validate(res, status, message = null) {
  */
 function sendJson(res, status, json) {
   validate(res, status)
-  if (typeof json !== 'object' || json === null)
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
     throw new Error('JSON must be a non-null object')
+  }
+  if (status === 204) {
+    log.warn('Status code 204 should not include a JSON body.')
+    return res.status(204).end()
+  }
   return res.status(status).json(json)
 }
+
 /**
  * @param {import('express').Response} res
  * @param {number} status
  * @param {string | null} [message]
- * @returns {{ json: (json: object) => void }}
+ * @returns {{ json: (json: object) => unknown }}
  */
 function sendResponse(res, status, message = null) {
   validate(res, status, message)
-  const chain = {
-    /** @param {object} json */
-    json: (json) => sendJson(res, status, json),
-  }
-  if (status === 204 && message) {
-    log.warn('Status code 204 should not include a message.')
-  }
   if (status === 204) {
+    if (message) {
+      log.warn('Status code 204 should not include a message.')
+    }
     res.status(204).end()
-    return { json: () => undefined }
+    return {
+      json: () => {
+        log.warn('Ignored .json() call on 204 No Content response.')
+        return undefined
+      },
+    }
   }
+  let sent = false
   if (message !== null) {
+    sent = true
     res.status(status).json({ message, status })
   }
-  return chain
+  return {
+    /** @param {object} json */
+    json: (json) => {
+      if (sent) {
+        log.warn(
+          'Response already sent with message; skipping second .json() call.'
+        )
+        return undefined
+      }
+      sent = true
+      return sendJson(res, status, json)
+    },
+  }
 }
+
 /**
  * @param {import('express').Response} res
  * @param {number} status
  * @param {string | null} [message]
+ * @param {{
+ *   type?: string,
+ *   title?: string,
+ *   instance?: string,
+ *   extensions?: Record<string, unknown>
+ * }} [options]
  */
-function sendError(res, status, message = null) {
+function sendError(res, status, message = null, options = {}) {
   validate(res, status, message)
-  return res.status(status).json({ message, status, error: true })
+  if (status < 400 || status >= 600) {
+    throw new RangeError(
+      'Problem Details responses require a 4xx or 5xx status'
+    )
+  }
+  const extensions = options.extensions || {}
+  const reserved = new Set(['type', 'title', 'status', 'detail', 'instance'])
+  for (const key of Object.keys(extensions)) {
+    if (reserved.has(key)) {
+      throw new TypeError(`Cannot override Problem Details member: ${key}`)
+    }
+  }
+  const problem = {
+    type: options.type ?? 'about:blank',
+    title: options.title ?? STATUS_CODES[status],
+    status,
+    ...(message ? { detail: message } : {}),
+    ...(options.instance ? { instance: options.instance } : {}),
+    ...extensions,
+  }
+  return res.status(status).type('application/problem+json').json(problem)
 }
+
 sendResponse.json = sendJson
 sendResponse.error = sendError
 module.exports = sendResponse

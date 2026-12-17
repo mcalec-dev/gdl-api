@@ -21,11 +21,9 @@ export function getErrorMessage(error, fallback = 'An error occurred') {
 }
 
 /**
- * Logs a frontend failure consistently and returns its display message.
- *
- * @param {unknown} error Error-like value.
- * @param {string} [context='Frontend error'] Context for the console.
- * @returns {string} Display-safe error message.
+ * @param {unknown} error
+ * @param {string} [context='Frontend error']
+ * @returns {string}
  */
 export function handleError(error, context = 'Frontend error') {
   console.error(context, error)
@@ -33,10 +31,8 @@ export function handleError(error, context = 'Frontend error') {
 }
 
 /**
- * Shows or hides an element using its semantic hidden state.
- *
- * @param {HTMLElement | null | undefined} element Target element.
- * @param {boolean} hidden Whether the element should be hidden.
+ * @param {HTMLElement | null | undefined} element
+ * @param {boolean} hidden
  * @returns {void}
  */
 export function setHidden(element, hidden) {
@@ -44,18 +40,29 @@ export function setHidden(element, hidden) {
 }
 
 /**
- * Updates the shared status message when the current page provides one.
- *
- * @param {string} message Status text.
- * @param {boolean} [isError=false] Whether the message represents an error.
+ * @param {string} message
+ * @param {boolean} [isError=false]
  * @returns {void}
  */
 export function statusMessage(message, isError = false) {
   const element = document.getElementById('statusMessage')
   if (!element) return
-
   element.textContent = message
   element.hidden = false
   element.style.display = 'block'
   element.style.color = isError ? 'red' : 'black'
+}
+
+/**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} [className='']
+ * @param {string} [text='']
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+export function createElement(tag, className = '', text = '') {
+  const element = document.createElement(tag)
+  element.className = className
+  element.textContent = text
+  return element
 }

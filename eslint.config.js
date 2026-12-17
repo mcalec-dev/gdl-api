@@ -110,7 +110,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['tasks/**/*.mjs'],
+    files: ['**/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -120,5 +120,5 @@ module.exports = defineConfig([
     ...json.configs.recommended,
     files: ['**/*.json'],
   },
-  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css'] },
+  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css', '**/build/**'] },
 ])

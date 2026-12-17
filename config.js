@@ -3,8 +3,11 @@ const bytes = require('bytes')
 const dotenv = require('dotenv')
 const path = require('path')
 const fs = require('fs')
+
 dotenv.config({ quiet: true })
+
 /** @typedef {'array' | 'number' | 'boolean' | 'string' | 'object'} ExpectedType */
+
 /**
  * @typedef {{
  *   env: string,
@@ -12,6 +15,7 @@ dotenv.config({ quiet: true })
  *   type: ExpectedType | ExpectedType[]
  * }} SchemaEntry
  */
+
 /**
  * @param {unknown} value
  * @returns {boolean}
@@ -35,6 +39,7 @@ function parseBooleanEnv(value) {
   }
   throw new Error(`Invalid boolean value: ${value}`)
 }
+
 /**
  * @param {unknown} value
  * @param {string} envName
@@ -47,6 +52,7 @@ function parseIntegerEnv(value, envName) {
   }
   return parsed
 }
+
 /**
  * @param {unknown} value
  * @param {string} envName
@@ -63,6 +69,7 @@ function parseBytesEnv(value, envName) {
   }
   return parsed
 }
+
 /**
  * @param {unknown} value
  * @param {string} envName
@@ -83,6 +90,7 @@ function parseJsonArrayEnv(value, envName) {
   }
   return parsed
 }
+
 /**
  * @param {unknown} value
  * @param {string} envName
@@ -98,6 +106,7 @@ function parseMsEnv(value, envName) {
   }
   return parsed
 }
+
 /**
  * @param {unknown} value
  * @returns {string | undefined}
@@ -107,6 +116,7 @@ function parseOptionalTrimmedString(value) {
   const trimmed = value.trim()
   return trimmed ? trimmed : undefined
 }
+
 /**
  * @param {string} key
  * @param {unknown} value
@@ -137,6 +147,7 @@ function validateParsedEnvType(key, value, expectedTypes) {
     )
   }
 }
+
 /**
  * @param {unknown} value
  * @returns {string}
@@ -152,7 +163,11 @@ function parseNodeEnv(value) {
   }
   return trimmed
 }
-/** @param {unknown} value @returns {'false' | 'file' | 'dir' | 'all'} */
+
+/**
+ * @param {unknown} value
+ * @returns {'false' | 'file' | 'dir' | 'all'}
+ */
 function parseUpsertOnAccess(value) {
   if (value === undefined || value === null || String(value).trim() === '') {
     return 'false'
@@ -164,6 +179,7 @@ function parseUpsertOnAccess(value) {
   }
   throw new Error('UPSERT_ON_ACCESS must be one of: false, file, dir, all')
 }
+
 /**
  * @param {unknown} baseDirPath
  * @returns {string}
@@ -190,6 +206,44 @@ function validatePath(baseDirPath) {
     throw new Error(`Invalid BASE_DIR configuration: ${message}`)
   }
 }
+
+/**
+ * @param {unknown} basePath
+ * @returns {string}
+ */
+function validateBasePath(basePath) {
+  if (typeof basePath !== 'string') {
+    throw new Error('BASE_PATH must be a string')
+  }
+  const trimmed = basePath.trim()
+  if (!trimmed.startsWith('/')) {
+    throw new Error('BASE_PATH must start with a forward slash (/)')
+  }
+  if (trimmed.length > 1 && trimmed.endsWith('/')) {
+    throw new Error(
+      'BASE_PATH must not end with a forward slash (/) unless it is just "/"'
+    )
+  }
+  if (trimmed.includes('//')) {
+    throw new Error(
+      'BASE_PATH must not contain consecutive forward slashes (//)'
+    )
+  }
+  if (trimmed.includes(' ')) {
+    throw new Error('BASE_PATH must not contain spaces')
+  }
+  if (trimmed.includes('\\')) {
+    throw new Error('BASE_PATH must not contain backslashes (\\)')
+  }
+  if (trimmed.includes('..')) {
+    throw new Error(
+      'BASE_PATH must not contain ".." to prevent directory traversal'
+    )
+  }
+  if (trimmed === '/') return ''
+  return trimmed ? trimmed : ''
+}
+
 /** @type {Record<string, SchemaEntry>} */
 const schema = {
   NODE_ENV: { env: 'NODE_ENV', parse: (v) => parseNodeEnv(v), type: 'string' },
@@ -201,7 +255,7 @@ const schema = {
   NAME: { env: 'NAME', parse: (v) => v, type: 'string' },
   HOST: { env: 'HOST', parse: parseOptionalTrimmedString, type: 'string' },
   BIND: { env: 'BIND', parse: (v) => v, type: 'string' },
-  BASE_PATH: { env: 'BASE_PATH', parse: (v) => v, type: 'string' },
+  BASE_PATH: { env: 'BASE_PATH', parse: validateBasePath, type: 'string' },
   BASE_DIR: { env: 'BASE_DIR', parse: validatePath, type: 'string' },
   DISALLOWED_DIRS: {
     env: 'DISALLOWED_DIRS',
@@ -238,6 +292,14 @@ const schema = {
     type: 'string',
   },
   SESSION_SECRET: { env: 'SESSION_SECRET', parse: (v) => v, type: 'string' },
+  CORS_ALLOWED_ORIGINS: {
+    env: 'CORS_ALLOWED_ORIGINS',
+    parse: (v) =>
+      typeof v === 'string' && v.trim()
+        ? parseJsonArrayEnv(v, 'CORS_ALLOWED_ORIGINS')
+        : [],
+    type: 'array',
+  },
   COOKIE_MAX_AGE: {
     env: 'COOKIE_MAX_AGE',
     parse: (v) => parseMsEnv(v, 'COOKIE_MAX_AGE'),

@@ -159,7 +159,7 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     currentUser.sessions.push(session)
     await currentUser.save()
     if (req?.session) {
-      /** @type {any} */ req.session.uuid = uuid
+      req.session.uuid = uuid
     }
     return done(null, currentUser)
   }
@@ -185,7 +185,7 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     user.sessions.push(session)
     await user.save()
     if (req?.session) {
-      /** @type {any} */ req.session.uuid = uuid
+      req.session.uuid = uuid
     }
     log.debug(`${provider} user authenticated successfully:`, user.username)
     return done(null, user)
@@ -212,7 +212,7 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     },
   })
   if (req?.session) {
-    /** @type {any} */ req.session.uuid = uuid
+    req.session.uuid = uuid
   }
   log.debug(`Created new ${provider} user:`, createdUser.username)
   return done(null, createdUser)

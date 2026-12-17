@@ -30,6 +30,7 @@ export {
   getErrorMessage,
   setHidden,
   statusMessage,
+  createElement,
 } from './helpers/ui.js'
 
 export {

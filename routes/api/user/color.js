@@ -39,7 +39,7 @@ router.get(
           await User.findOneAndUpdate(
             { uuid: currentUser.uuid },
             { color: value },
-            { new: true }
+            { returnDocument: 'after' }
           )
           return value
         })

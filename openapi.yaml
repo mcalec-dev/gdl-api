@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: gdl-api
   description: gdl-api express server
-  version: '0.8.10'
+  version: '0.9.0'
 servers:
   - url: https://gdl.mcalec.dev/api
     description: production server
@@ -91,6 +91,10 @@ paths:
                       stats:
                         type: string
                       pool:
+                        type: string
+                      upload:
+                        type: string
+                      uuid:
                         type: string
   /auth/:
     get:
@@ -213,7 +217,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnauthorizedResponse'
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
@@ -248,7 +252,7 @@ paths:
                 - username
                 - password
       responses:
-        '201':
+        '204':
           description: User successfully registered and logged in
         '400':
           description: Missing required fields or invalid email format
@@ -409,6 +413,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to initialize provider linking
           content:
@@ -443,6 +449,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to unlink provider
           content:
@@ -473,6 +481,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /files/:
     get:
       tags:
@@ -514,8 +524,8 @@ paths:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
         '400':
           description: Invalid cache or listing query parameter
           content:
@@ -598,8 +608,8 @@ paths:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -713,8 +723,8 @@ paths:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -829,8 +839,8 @@ paths:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -1256,6 +1266,8 @@ paths:
             default: 1
           description: Page number for pagination
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: List of pools with pagination info
           content:
@@ -1317,6 +1329,8 @@ paths:
               required:
                 - name
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Pool created successfully
           content:
@@ -1355,6 +1369,8 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Pool information
           content:
@@ -1421,6 +1437,8 @@ paths:
                     type: string
                   description: Updated file UUIDs array
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Pool updated successfully
           content:
@@ -1464,6 +1482,8 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '204':
           description: Pool deleted successfully
         '400':
@@ -1504,6 +1524,8 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Array of files in the pool
           content:
@@ -1564,6 +1586,8 @@ paths:
               required:
                 - files
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Files added to pool successfully
           content:
@@ -1622,6 +1646,8 @@ paths:
               required:
                 - files
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Files removed from pool successfully
           content:
@@ -1673,6 +1699,8 @@ paths:
             enum: [file, directory, uuid, hash, all]
           description: Filter by file, directory, UUID, hash, or all result types
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Search results with relevancy ranking
           content:
@@ -1688,6 +1716,24 @@ paths:
                     type: array
                     items:
                       type: object
+                      properties:
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum: [file, directory]
+                        collection:
+                          type: string
+                        author:
+                          type: string
+                        path:
+                          type: string
+                        url:
+                          type: string
+                        uuid:
+                          type: string
+                        relevancy:
+                          type: number
         '400':
           description: Empty search query
           content:
@@ -1723,9 +1769,64 @@ paths:
                   api:
                     type: object
                     description: API statistics
+                    properties:
+                      version:
+                        type: string
+                      uptime:
+                        type: number
+                        description: Process uptime in seconds
+                      memory:
+                        type: object
+                        properties:
+                          rss:
+                            type: integer
+                          heapTotal:
+                            type: integer
+                          heapUsed:
+                            type: integer
+                          external:
+                            type: integer
+                          arrayBuffers:
+                            type: integer
+                          formatted:
+                            type: object
+                            properties:
+                              heapUsed:
+                                type: integer
+                              rss:
+                                type: integer
+                      timestamp:
+                        type: string
+                        format: date-time
+                      node:
+                        type: string
                   collections:
                     type: object
                     description: Collection statistics including totals and file types
+                    properties:
+                      total:
+                        type: integer
+                      totalSize:
+                        type: number
+                      totalFiles:
+                        type: integer
+                      totalDirectories:
+                        type: integer
+                      averageFileSize:
+                        type: number
+                      largestFileSize:
+                        type: number
+                      smallestFileSize:
+                        type: number
+                        nullable: true
+                      fileTypes:
+                        type: object
+                        additionalProperties:
+                          $ref: '#/components/schemas/FileTypeStats'
+                      details:
+                        type: object
+                        additionalProperties:
+                          $ref: '#/components/schemas/CollectionStats'
         '401':
           description: User not authenticated
           content:
@@ -1750,16 +1851,10 @@ paths:
         - Health
       security: []
       summary: Health check endpoint
-      description: Check the health status of the API
+      description: Liveness check that confirms the API process is responding
       responses:
         '204':
           description: API is healthy
-        '500':
-          description: API is unhealthy
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags:
         - Health
@@ -1812,7 +1907,9 @@ paths:
     get:
       tags:
         - User
-      security: []
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get user API information
       description: Get current authenticated user information and available user endpoints
       responses:
@@ -1833,9 +1930,13 @@ paths:
                     properties:
                       announcements:
                         type: string
+                      tasks:
+                        type: string
                       dashboard:
                         type: string
                       color:
+                        type: string
+                      session:
                         type: string
   /user/color/:
     get:
@@ -1855,6 +1956,14 @@ paths:
                     $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
           content:
             application/json:
               schema:
@@ -1907,6 +2016,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
@@ -1935,6 +2052,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: User not found
           content:
@@ -2004,6 +2123,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: User not found
           content:
@@ -2053,6 +2174,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
@@ -2093,6 +2222,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Internal server error
           content:
@@ -2183,6 +2314,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Internal server error
           content:
@@ -2196,6 +2329,10 @@ paths:
       summary: List all users
       description: Get a list of all registered users (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2221,6 +2358,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to fetch tasks
           content:
@@ -2241,6 +2380,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to create task
           content:
@@ -2265,6 +2406,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Task not found (the current handler has no task records)
           content:
@@ -2296,6 +2439,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to update task
           content:
@@ -2316,6 +2461,10 @@ paths:
             type: string
           description: User ID
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2335,6 +2484,10 @@ paths:
             type: string
           description: User ID
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2354,19 +2507,6 @@ paths:
           schema:
             type: string
           description: User ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action:
-                  type: string
-                  enum: [ban, mute, suspend]
-                ip:
-                  type: string
-                  description: Optional IP address to ban
       responses:
         '501':
           description: Not implemented
@@ -2380,6 +2520,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/roles:
     get:
       tags:
@@ -2396,6 +2538,10 @@ paths:
                 items:
                   type: string
                   enum: [admin, moderator, user, visitor, banned]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/tags:
     get:
       tags:
@@ -2403,6 +2549,10 @@ paths:
       summary: List all tags
       description: Get all file/content tags (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2421,6 +2571,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Tag creation is not implemented
           content:
@@ -2438,6 +2592,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2455,6 +2613,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2468,6 +2630,10 @@ paths:
       summary: List DMCA/takedown requests
       description: Get all DMCA and takedown requests (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2478,9 +2644,18 @@ paths:
       tags:
         - Admin
       summary: Create a DMCA/takedown request
+      description: Create a DMCA/takedown request (not yet implemented)
       responses:
-        '201':
-          description: Takedown request created
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '501':
+          description: Not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/dmca/{id}:
     put:
       tags:
@@ -2493,6 +2668,10 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2506,6 +2685,10 @@ paths:
       summary: Find duplicate files
       description: Search for duplicate files in the system (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2519,6 +2702,10 @@ paths:
       summary: Check file URIs
       description: Validate and check file URIs (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
@@ -2532,6 +2719,10 @@ paths:
       summary: Purge server caches
       description: Clear the server caches
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Caches purged successfully
           content:
@@ -2548,6 +2739,10 @@ paths:
       summary: Get all announcements
       description: Retrieve all announcements for administrators
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: List of announcements
           content:
@@ -2585,6 +2780,16 @@ paths:
           description: Announcement created successfully
         '400':
           description: Title is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Error creating announcement
           content:
             application/json:
               schema:
@@ -2627,6 +2832,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Announcement not found
           content:
@@ -2666,6 +2875,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Announcement not found
           content:
@@ -2798,6 +3009,19 @@ components:
       schema:
         type: string
       description: Convert supported audio or video to a supported codec/container
+  responses:
+    Forbidden:
+      description: Authenticated user does not have the required role
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: User is not authenticated
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     UserColor:
       type: object
@@ -2851,6 +3075,19 @@ components:
             type: object
         color:
           $ref: '#/components/schemas/UserColor'
+    FilePaths:
+      type: object
+      required:
+        - local
+        - relative
+        - remote
+      properties:
+        local:
+          type: string
+        remote:
+          type: string
+        relative:
+          type: string
     File:
       type: object
       properties:
@@ -2860,33 +3097,92 @@ components:
           type: string
         name:
           type: string
+        paths:
+          $ref: '#/components/schemas/FilePaths'
+        size:
+          type: number
         type:
           type: string
+        collection:
+          type: string
+        author:
+          type: string
+        mime:
+          type: string
+        created:
+          type: string
+          format: date-time
+        modified:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items: {}
+        meta:
+          type: object
+          nullable: true
+    FileListing:
+      type: object
+      required:
+        - name
+        - type
+        - size
+        - modified
+        - created
+        - path
+        - url
+        - collection
+        - author
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [file]
         size:
           type: number
           nullable: true
-        mime:
+        modified:
           type: string
-          nullable: true
+          format: date-time
+        created:
+          type: string
+          format: date-time
         path:
           type: string
         url:
           type: string
+        collection:
+          type: string
+          nullable: true
+        author:
+          type: string
+          nullable: true
+        uuid:
+          type: string
+          nullable: true
         hash:
           type: string
           nullable: true
         sidecar:
           type: object
           nullable: true
+        mime:
+          type: string
+          nullable: true
+    Directory:
+      type: object
+      properties:
+        _id:
+          type: string
+        uuid:
+          type: string
+        name:
+          type: string
         paths:
-          type: object
-          properties:
-            local:
-              type: string
-            remote:
-              type: string
-            relative:
-              type: string
+          $ref: '#/components/schemas/FilePaths'
+        size:
+          type: number
         collection:
           type: string
         author:
@@ -2897,34 +3193,49 @@ components:
         modified:
           type: string
           format: date-time
-    Directory:
+        tags:
+          type: array
+          items: {}
+        meta:
+          type: object
+          nullable: true
+    DirectoryListing:
       type: object
+      required:
+        - name
+        - type
+        - size
+        - modified
+        - created
+        - path
+        - url
+        - collection
+        - author
       properties:
-        _id:
-          type: string
-        uuid:
-          type: string
         name:
           type: string
         type:
           type: string
+          enum: [directory]
         size:
           type: number
           nullable: true
+        modified:
+          type: string
+          format: date-time
+        created:
+          type: string
+          format: date-time
         path:
           type: string
         url:
           type: string
-        paths:
-          type: object
         collection:
           type: string
-        created:
+          nullable: true
+        author:
           type: string
-          format: date-time
-        modified:
-          type: string
-          format: date-time
+          nullable: true
     Announcement:
       type: object
       properties:
@@ -2984,25 +3295,62 @@ components:
       properties:
         _id:
           type: string
-        uuid:
-          type: string
         files:
           type: array
           items:
             type: string
           description: Updated file UUIDs in the pool
+    FileTypeStats:
+      type: object
+      properties:
+        count:
+          type: integer
+        size:
+          type: number
+    CollectionStats:
+      type: object
+      properties:
+        files:
+          type: integer
+        size:
+          type: number
+        lastModified:
+          type: string
+          format: date-time
+          nullable: true
+        fileTypes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/FileTypeStats'
+        largestFileSize:
+          type: number
+        smallestFileSize:
+          type: number
+          nullable: true
     ErrorResponse:
       type: object
       properties:
-        error:
+        message:
           type: string
           description: Error message
+        status:
+          type: integer
+          description: HTTP status code
+        error:
+          type: boolean
+          description: Present on errors returned by sendResponse.error
     UnauthorizedResponse:
       type: object
       properties:
-        error:
+        message:
           type: string
-          description: Unauthorized access message
+          description: Error message
+        status:
+          type: integer
+          description: HTTP status code
+        error:
+          type: boolean
+          description: Present on errors returned by sendResponse.error
   securitySchemes:
     cookieAuth:
       type: apiKey
