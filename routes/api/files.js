@@ -50,6 +50,7 @@ const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
 const { checkETag } = require('../../utils/etag')
+const { getFileMime } = require('../../utils/file/mimeAndHash')
 
 router.get(
   '/',
@@ -463,6 +464,8 @@ router.get(
             convertedTransformer.pipe(res)
             return
           }
+          const mimeType =
+            (await getFileMime(realPath)) || 'application/octet-stream'
           if (scale) resizeOptions.scale = scale
           if (kernel)
             resizeOptions.kernel =
@@ -479,7 +482,7 @@ router.get(
               )
               const metadataTransformer = await applyMetadata(realPath)
               if (metadataTransformer) {
-                res.type(path.extname(realPath).slice(1))
+                res.type(mimeType)
                 await maybeUpsertAccessed(realPath, false)
                 metadataTransformer.pipe(res)
                 return
@@ -489,7 +492,7 @@ router.get(
               }
             }
             if (transformer) {
-              res.type(path.extname(realPath).slice(1))
+              res.type(mimeType)
               await maybeUpsertAccessed(realPath, false)
               transformer.pipe(res)
               return
@@ -502,7 +505,7 @@ router.get(
             log.debug('No scale parameter, applying metadata to original file')
             const metadataTransformer = await applyMetadata(realPath)
             if (metadataTransformer) {
-              res.type(path.extname(realPath).slice(1))
+              res.type(mimeType)
               await maybeUpsertAccessed(realPath, false)
               metadataTransformer.pipe(res)
               return
