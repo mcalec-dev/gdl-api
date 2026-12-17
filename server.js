@@ -34,8 +34,8 @@ const morganBody =
   /** @type {(app: import('express').Application, options?: object) => void} */ (
     /** @type {unknown} */ (require('morgan-body'))
   )
-const expressRateLimit = require('express-rate-limit').default
-const expressUserAgent = require('express-useragent').default
+const RateLimit = require('express-rate-limit').default
+const UserAgent = require('express-useragent').default
 const lusca = require('lusca')
 const cors = require('cors')
 const favicon = require('serve-favicon')
@@ -219,7 +219,7 @@ async function initApp() {
   app.use(BodyParser.urlencoded({ extended: true }))
   app.use(BodyParser.json())
   app.use(
-    expressRateLimit({
+    RateLimit({
       windowMs: RATE_LIMIT_WINDOW,
       max: RATE_LIMIT_MAX,
       standardHeaders: true,
@@ -245,8 +245,7 @@ async function initApp() {
       immediateReqLog: true,
     })
   }
-  app.use(cookieParser())
-  app.use(expressUserAgent.express())
+  app.use(UserAgent.express())
   app.use(
     session({
       secret: SESSION_SECRET,
