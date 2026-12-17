@@ -550,6 +550,10 @@ router.get(
         } else {
           log.debug('Sending ', realPath, 'without transcoding')
           await maybeUpsertAccessed(realPath, false)
+          const mimeType =
+            (await getFileMime(realPath)) || 'application/octet-stream'
+          res.type(mimeType)
+          res.set('X-Content-Type-Options', 'nosniff')
           return res.sendFile(realPath)
         }
       }
@@ -576,7 +580,11 @@ router.get(
       }
       try {
         await maybeUpsertAccessed(realPath, false)
-        res.sendFile(realPath)
+        const mimeType =
+          (await getFileMime(realPath)) || 'application/octet-stream'
+        res.type(mimeType)
+        res.set('X-Content-Type-Options', 'nosniff')
+        return res.sendFile(realPath)
       } catch (error) {
         log.error('Error in sending file:', error)
         return sendResponse(res, 500)
