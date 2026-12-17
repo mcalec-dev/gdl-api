@@ -6,6 +6,7 @@ const fs = require('fs').promises
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
 const { checkETag } = require('../../utils/etag')
+const { normalizeMimeType } = require('../../utils/file/mimeAndHash')
 
 /**
  * @param {import('express').Request} req
@@ -40,7 +41,11 @@ async function handleDownload(req, res) {
     }
     const stat = await fs.stat(filePath)
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
-    res.setHeader('Content-Type', file.mime || 'application/octet-stream')
+    res.setHeader(
+      'Content-Type',
+      normalizeMimeType(file.mime) || 'application/octet-stream'
+    )
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Content-Length', stat.size)
     res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('Last-Modified', new Date(file.modified).toUTCString())
