@@ -412,6 +412,10 @@ router.get(
           if (rawParam) {
             log.debug('Returning raw file without modifications')
             await maybeUpsertAccessed(realPath, false)
+            res.type(
+              (await getFileMime(realPath)) || 'application/octet-stream'
+            )
+            res.set('X-Content-Type-Options', 'nosniff')
             return res.sendFile(realPath)
           }
           if (
@@ -421,6 +425,10 @@ router.get(
             !shouldConvertToGif
           ) {
             await maybeUpsertAccessed(realPath, false)
+            res.type(
+              (await getFileMime(realPath)) || 'application/octet-stream'
+            )
+            res.set('X-Content-Type-Options', 'nosniff')
             return res.sendFile(realPath)
           }
           /** @type {import('../../utils/image/resize').ResizeInput} */
@@ -488,6 +496,8 @@ router.get(
                 return
               } else {
                 await maybeUpsertAccessed(realPath, false)
+                res.type(mimeType)
+                res.set('X-Content-Type-Options', 'nosniff')
                 return res.sendFile(realPath)
               }
             }
@@ -511,6 +521,10 @@ router.get(
               return
             } else {
               await maybeUpsertAccessed(realPath, false)
+              res.type(
+                (await getFileMime(realPath)) || 'application/octet-stream'
+              )
+              res.set('X-Content-Type-Options', 'nosniff')
               return res.sendFile(realPath)
             }
           }
@@ -580,9 +594,7 @@ router.get(
       }
       try {
         await maybeUpsertAccessed(realPath, false)
-        const mimeType =
-          (await getFileMime(realPath)) || 'application/octet-stream'
-        res.type(mimeType)
+        res.type((await getFileMime(realPath)) || 'application/octet-stream')
         res.set('X-Content-Type-Options', 'nosniff')
         return res.sendFile(realPath)
       } catch (error) {
