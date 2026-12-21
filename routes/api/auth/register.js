@@ -51,12 +51,11 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
       try {
         user.sessions = user.sessions || []
         const now = new Date()
-        const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) // 7 days
         user.sessions.push({
           uuid: String(sessionUuid),
           created: now,
           modified: now,
-          expires: expiresAt,
+          expires: new Date(now.getTime() + COOKIE_MAX_AGE),
           ip: String(getRequestIp(req)),
           useragent: String(getRequestUserAgent(req)),
         })
