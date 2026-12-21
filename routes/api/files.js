@@ -576,9 +576,10 @@ router.get(
           const result = await require('mammoth').convertToHtml({
             path: realPath,
           })
-          res.type('text/html; charset=utf-8')
           await maybeUpsertAccessed(realPath, false)
-          return sendResponse(res, 200, result.value)
+          res.type('text/html; charset=utf-8')
+          res.set('X-Content-Type-Options', 'nosniff')
+          return res.status(200).send(result.value)
         } catch (error) {
           log.error('Error in mammoth doc conversion:', error)
           if (res.headersSent) {
