@@ -62,7 +62,7 @@ async function fetchAnnouncements() {
   }
 }
 
-/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
+;/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
   window
 ).fetchAnnouncements = fetchAnnouncements
 
