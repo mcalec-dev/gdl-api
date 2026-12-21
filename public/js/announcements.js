@@ -1,23 +1,7 @@
 import * as utils from './index.js'
 
 /**
- * Renders escaped announcement text, then expands only known local icon
- * aliases. This preserves line breaks without exposing announcement content
- * to HTML injection.
- *
- * @param {unknown} value Announcement title or message.
- * @returns {Promise<string>} Safe HTML containing optional trusted icon markup.
- */
-async function renderAnnouncementText(value) {
-  const escaped = utils.escapeHtml(utils.toDisplayText(value))
-  return (await utils.parseEmojis(escaped)).replace(/\n/g, '<br />')
-}
-
-/**
- * Loads and displays the newest user announcement when the navbar partial is
- * present on the page.
- *
- * @returns {Promise<void>} Resolves after the announcement has been rendered.
+ * @returns {Promise<void>}
  */
 async function fetchAnnouncements() {
   const container = document.getElementById('announcements-container')
@@ -50,10 +34,16 @@ async function fetchAnnouncements() {
     }[utils.toDisplayText(data.severity)]
     if (severityClass) container.classList.add(severityClass)
     titleElement.innerHTML = utils.escapeHtml(
-      await renderAnnouncementText(data.title)
+      (await utils.parseEmojis(utils.toDisplayText(data.title))).replace(
+        /\n/g,
+        '<br />'
+      )
     )
     messageElement.innerHTML = utils.escapeHtml(
-      await renderAnnouncementText(data.message)
+      (await utils.parseEmojis(utils.toDisplayText(data.message))).replace(
+        /\n/g,
+        '<br />'
+      )
     )
     container.hidden = false
   } catch (error) {
@@ -62,7 +52,7 @@ async function fetchAnnouncements() {
   }
 }
 
-;/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
+/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
   window
 ).fetchAnnouncements = fetchAnnouncements
 
