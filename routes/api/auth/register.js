@@ -3,6 +3,7 @@ const User = require('../../../models/User')
 const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
+const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
 const {
   getRequestIp,
@@ -42,7 +43,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     roles: ['user'],
   })
   try {
-    const sessionUuid = require('uuid').v4()
+    const uuid = require('uuid').v4()
     req.login(user, async (err) => {
       if (err) {
         log.error('Error during req.login after registration:', err)
@@ -52,7 +53,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
         user.sessions = user.sessions || []
         const now = new Date()
         user.sessions.push({
-          uuid: String(sessionUuid),
+          uuid,
           created: now,
           modified: now,
           expires: new Date(now.getTime() + COOKIE_MAX_AGE),
@@ -61,7 +62,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
         })
         await user.save()
         const session = req.session
-        session.uuid = sessionUuid
+        session.uuid = uuid
         session.save((saveErr) => {
           if (saveErr) {
             log.error('Error saving session after registration login:', saveErr)
