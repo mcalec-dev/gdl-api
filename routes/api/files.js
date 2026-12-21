@@ -462,8 +462,8 @@ router.get(
             })
             const filename =
               path.basename(realPath, path.extname(realPath)) + '.gif'
+            res.type('image/gif')
             res.set({
-              'Content-Type': 'image/gif',
               'Content-Disposition': `inline; filename="${filename}"`,
               'Cache-Control': 'public, max-age=31536000, immutable',
               'X-Content-Type-Options': 'nosniff',
@@ -576,10 +576,9 @@ router.get(
           const result = await require('mammoth').convertToHtml({
             path: realPath,
           })
-          res.set('Content-Type', 'text/html; charset=utf-8')
-          res.status(200).send(result.value)
+          res.type('text/html; charset=utf-8')
           await maybeUpsertAccessed(realPath, false)
-          return
+          return sendResponse(res, 200, result.value)
         } catch (error) {
           log.error('Error in mammoth doc conversion:', error)
           if (res.headersSent) {
