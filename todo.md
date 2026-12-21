@@ -59,7 +59,7 @@
   - evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
 
 - use `ipaddr.js` for IPv4/IPv6 parsing, normalization, CIDR handling, and RFC 5952 formatting
-- use `http-errors` for standardized HTTP error handling and response generation
+
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
 - HTTP and types:
