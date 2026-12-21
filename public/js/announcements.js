@@ -24,7 +24,6 @@ async function fetchAnnouncements() {
   const titleElement = document.getElementById('announcement-title')
   const messageElement = document.getElementById('announcement-message')
   if (!container || !titleElement || !messageElement) return
-
   try {
     const payload = await utils.requestJson(
       utils.getAppUrl('/api/user/announcements/'),
@@ -36,7 +35,6 @@ async function fetchAnnouncements() {
       container.hidden = true
       return
     }
-
     const data = /** @type {Record<string, unknown>} */ (announcement)
     container.classList.remove(
       'bg-blue-600',
@@ -51,18 +49,23 @@ async function fetchAnnouncements() {
       error: 'bg-red-600',
     }[utils.toDisplayText(data.severity)]
     if (severityClass) container.classList.add(severityClass)
-
-    titleElement.innerHTML = await renderAnnouncementText(data.title)
-    messageElement.innerHTML = await renderAnnouncementText(data.message)
+    titleElement.innerHTML = utils.escapeHtml(
+      await renderAnnouncementText(data.title)
+    )
+    messageElement.innerHTML = utils.escapeHtml(
+      await renderAnnouncementText(data.message)
+    )
     container.hidden = false
   } catch (error) {
     container.hidden = true
     utils.handleError(error, 'Unable to load announcements')
   }
 }
-;/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
+
+/** @type {Window & {fetchAnnouncements?: () => Promise<void>}} */ (
   window
 ).fetchAnnouncements = fetchAnnouncements
+
 document.addEventListener(
   'DOMContentLoaded',
   async () => await fetchAnnouncements()
