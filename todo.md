@@ -22,6 +22,19 @@
 
 ## tasks
 
+- configurable fonts in the frontend settings:
+  - offer the fonts already in `public/font` (Lexend, Montserrat, Open Sans, Roboto) plus the system font
+  - keep the system font as the default so the site looks the same until a user picks one
+  - add `font` to `Settings`, `FALLBACK_DEFAULTS`, and `public/json/default.json`
+  - only accept known font names in `normalizeSettings()` and fall back to the default otherwise
+  - add a font select to `views/partials/settings.ejs` and bind it in `updateSettings()`
+  - save it in the existing `settings` cookie so it persists and works with "Reset Settings"
+  - apply it with a `data-font` attribute on `<html>` that overrides `--font-sans` in `public/css/main.css`
+  - set `data-font` early in `views/partials/head.ejs` so the page does not flash the wrong font on load
+  - remove `tailwind.config.js` since Tailwind v4 ignores it, and check that prettier class sorting does not change
+  - verify every font on each page, after a reload, after a reset, and with `BASE_PATH` set
+  - later: save settings to the user account so they sync between devices
+
 - HTTP content negotiation and media-type handling:
   - use Express 5's built-in `req.accepts()` methods where possible
   - evaluate `content-type` for RFC 9110 Content-Type parsing, formatting, and validation
