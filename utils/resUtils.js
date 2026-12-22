@@ -60,8 +60,8 @@ function validate(res, status, message = null) {
  */
 function sendJson(res, status, json, options = {}) {
   validate(res, status)
-  if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-    throw new Error('JSON must be a non-null object')
+  if (typeof json !== 'object' || json === null) {
+    throw new Error('JSON must be a non-null object or array')
   }
   if (status === 204) {
     log.warn('Status code 204 should not include a JSON body.')
