@@ -342,7 +342,7 @@ async function initRoutes() {
       validateApiSpec: true,
       validateResponses: false,
       validateRequests: true,
-      validateSecurity: true,
+      validateSecurity: false,
       ignoreUndocumented: true,
     })
   )
