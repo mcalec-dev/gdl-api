@@ -14,7 +14,6 @@ const {
   RATE_LIMIT_WINDOW,
   RATE_LIMIT_MAX,
 } = /** @type {any} */ (require('./config'))
-const { isbot } = require('isbot')
 const { setReqVars } = require('./utils/requestUtils')
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
 const app = express()
@@ -326,15 +325,6 @@ async function initApp() {
     })
   )
   app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')))
-  app.use((req, res, next) => {
-    if (req.useragent?.isBot || isbot(req.useragent?.source || '')) {
-      log.debug('Bot/crawler detected:', req.useragent?.source)
-      if (res.headersSent) {
-        return next()
-      }
-    }
-    next()
-  })
 }
 
 async function initRoutes() {
