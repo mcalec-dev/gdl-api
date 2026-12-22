@@ -53,6 +53,25 @@ const { cacheControl } = require('../../utils/cacheControl')
 const { checkETag } = require('../../utils/etag')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
 
+// types a browser can run scripts from
+const SCRIPTABLE_MIME = /^text\/html$|[/+]xml$/i
+// blocks scripts and forms, but pages can still load their own images and css
+const STORED_FILE_CSP = "sandbox allow-same-origin; script-src 'none'"
+
+/**
+ * @param {import('express').Response} res
+ * @param {string} filePath
+ */
+async function sendStoredFile(res, filePath) {
+  const mimeType = (await getFileMime(filePath)) || 'application/octet-stream'
+  res.type(mimeType)
+  res.set('X-Content-Type-Options', 'nosniff')
+  if (SCRIPTABLE_MIME.test(mimeType)) {
+    res.set('Content-Security-Policy', STORED_FILE_CSP)
+  }
+  return res.sendFile(filePath)
+}
+
 router.get(
   '/',
   cacheControl('privateShort'),
@@ -405,11 +424,7 @@ router.get(
           if (rawParam) {
             log.debug('Returning raw file without modifications')
             await maybeUpsertAccessed(realPath, false)
-            res.type(
-              (await getFileMime(realPath)) || 'application/octet-stream'
-            )
-            res.set('X-Content-Type-Options', 'nosniff')
-            return res.sendFile(realPath)
+            return await sendStoredFile(res, realPath)
           }
           if (
             (!scale || scale === 100) &&
@@ -418,11 +433,7 @@ router.get(
             !shouldConvertToGif
           ) {
             await maybeUpsertAccessed(realPath, false)
-            res.type(
-              (await getFileMime(realPath)) || 'application/octet-stream'
-            )
-            res.set('X-Content-Type-Options', 'nosniff')
-            return res.sendFile(realPath)
+            return await sendStoredFile(res, realPath)
           }
           /** @type {import('../../utils/image/resize').ResizeInput} */
           let resizeOptions = {}
@@ -491,9 +502,7 @@ router.get(
                 return
               } else {
                 await maybeUpsertAccessed(realPath, false)
-                res.type(mimeType)
-                res.set('X-Content-Type-Options', 'nosniff')
-                return res.sendFile(realPath)
+                return await sendStoredFile(res, realPath)
               }
             }
             if (transformer) {
@@ -516,11 +525,7 @@ router.get(
               return
             } else {
               await maybeUpsertAccessed(realPath, false)
-              res.type(
-                (await getFileMime(realPath)) || 'application/octet-stream'
-              )
-              res.set('X-Content-Type-Options', 'nosniff')
-              return res.sendFile(realPath)
+              return await sendStoredFile(res, realPath)
             }
           }
         } catch (error) {
@@ -559,11 +564,7 @@ router.get(
         } else {
           log.debug('Sending ', realPath, 'without transcoding')
           await maybeUpsertAccessed(realPath, false)
-          const mimeType =
-            (await getFileMime(realPath)) || 'application/octet-stream'
-          res.type(mimeType)
-          res.set('X-Content-Type-Options', 'nosniff')
-          return res.sendFile(realPath)
+          return await sendStoredFile(res, realPath)
         }
       }
       if (isDocFile(realPath)) {
@@ -593,9 +594,7 @@ router.get(
       }
       try {
         await maybeUpsertAccessed(realPath, false)
-        res.type((await getFileMime(realPath)) || 'application/octet-stream')
-        res.set('X-Content-Type-Options', 'nosniff')
-        return res.sendFile(realPath)
+        return await sendStoredFile(res, realPath)
       } catch (error) {
         log.error('Error in sending file:', error)
         return sendResponse(res, 500)
