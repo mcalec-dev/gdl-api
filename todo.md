@@ -53,9 +53,13 @@
   - add `bearerAuth` to the OpenAPI security schemes while retaining `cookieAuth`
 
 - HTML sanitization:
-  - partial: frontend `innerHTML` values are escaped and converted word documents are sandboxed with CSP
-  - left: `/api/files` serves `.html` and `.svg` files inline with no CSP, so their scripts can run on the site
-  - evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
+  - partial: frontend `innerHTML` values are escaped, and word documents, html, and svg files are sandboxed with CSP
+  - left: evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
+
+- MIME handling:
+  - partial: files are served with their detected type and `nosniff`
+  - left: svgs scanned before the xml header fix keep `application/xml` in the database, which listings and `/download` use
+  - `forceRescan` in `tasks/sync.mjs` would refresh them, but nothing can turn it on yet
 
 - use `ipaddr.js` for IPv4/IPv6 parsing, normalization, CIDR handling, and RFC 5952 formatting
 
@@ -90,10 +94,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 
 ### fix first
 
-- damaged images can crash the server, no login needed:
-  - a cut off png or jpg with `?scale=50` or `?quality=1` reaches `process.exit(1)` in `server.js`
-  - add error handlers to the three image streams in `routes/api/files.js` (`metadataTransformer.pipe` twice, `transformer.pipe` once)
-  - the gif path already has a handler to copy from
 - `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
 - files two or more folders below the author skip the openapi checks:
   - `?scale=abc` alone returns 200
@@ -133,7 +133,7 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 ### merge duplicates
 
 - root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win)
-- the resize and metadata branches in `routes/api/files.js` into one image sending helper, which also fixes the crash in one place
+- the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
 - the file uuid lookup in `routes/api/pool.js`, it appears four times
 - the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js`
 - the kernel list in `utils/file/typeGuards.js` and `utils/image/resize.js`
