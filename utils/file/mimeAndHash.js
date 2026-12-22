@@ -60,7 +60,12 @@ async function getFileMime(file) {
     if (header) {
       try {
         const detectedType = await fileTypeFn(header)
-        if (detectedType?.mime) {
+        // an xml header only says "xml", the extension knows it is an svg
+        const isNamedXml =
+          detectedType?.mime === 'application/xml' &&
+          typeof fallbackType === 'string' &&
+          fallbackType.endsWith('+xml')
+        if (detectedType?.mime && !isNamedXml) {
           return normalizeMimeType(detectedType.mime)
         }
       } catch (/** @type {any} */ error) {
