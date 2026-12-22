@@ -149,7 +149,6 @@ async function webVars() {
 
 async function renderApp() {
   const pages = [
-    'home',
     'random',
     'stats',
     'search',
@@ -175,7 +174,7 @@ async function renderApp() {
       }
     })
   }
-  app.get(`${BASE_PATH}/`, async (req, res) => {
+  app.get([`${BASE_PATH}/`, `${BASE_PATH}/home/`], async (req, res) => {
     try {
       var vars = await webVars()
       await res.render('index', {
