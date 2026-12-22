@@ -26,7 +26,7 @@ function getPolicy(policyName) {
  */
 function setCachePolicy(res, policyName) {
   res.set('Cache-Control', getPolicy(policyName))
-  if (policyName !== 'noStore') res.set('Vary', 'Cookie')
+  if (policyName !== 'noStore') res.vary('Cookie')
 }
 
 /**
