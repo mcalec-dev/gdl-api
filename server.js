@@ -25,6 +25,8 @@ const {
 } = require('./utils/sessionStore')
 const { enforceActiveSession } = require('./utils/authUtils')
 const { allowedCorsOrigins } = require('./utils/urlUtils')
+const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
+const { cacheControl } = require('./utils/cacheControl')
 const passport = require('./utils/passport')
 const path = require('path')
 const chalk = require('chalk')
@@ -193,6 +195,22 @@ async function renderApp() {
       sendResponse.error(res, 500, 'Error rendering page!')
     }
   })
+  app.get(
+    `${BASE_PATH}/sitemap.xml`,
+    cacheControl('publicStatic'),
+    async (req, res) => {
+      const origin = siteOrigin(String(await HOST), BASE_PATH, NODE_ENV)
+      res.type('application/xml').send(buildSitemap(origin))
+    }
+  )
+  app.get(
+    `${BASE_PATH}/robots.txt`,
+    cacheControl('publicStatic'),
+    async (req, res) => {
+      const origin = siteOrigin(String(await HOST), BASE_PATH, NODE_ENV)
+      res.type('text/plain').send(buildRobots(origin))
+    }
+  )
   app.get(`${BASE_PATH}/404/`, async (req, res) => {
     try {
       var vars = await webVars()
