@@ -203,11 +203,12 @@ async function renderApp() {
     }
   )
   app.get(
-    `${BASE_PATH}/robots.txt`,
+    // crawlers only read robots.txt from the host root
+    [...new Set(['/robots.txt', `${BASE_PATH}/robots.txt`])],
     cacheControl('publicStatic'),
     async (req, res) => {
       const origin = siteOrigin(String(await HOST), BASE_PATH, NODE_ENV)
-      res.type('text/plain').send(buildRobots(origin))
+      res.type('text/plain').send(buildRobots(origin, BASE_PATH))
     }
   )
   app.get(`${BASE_PATH}/404/`, async (req, res) => {

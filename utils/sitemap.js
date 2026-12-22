@@ -40,20 +40,25 @@ function buildSitemap(origin, pages = PUBLIC_PAGES) {
 
 /**
  * @param {string} origin
+ * @param {string} [basePath]
+ * @param {string[]} [allowed]
+ * @param {string[]} [disallowed]
  * @returns {string}
  */
 function buildRobots(
   origin,
+  basePath = '',
   allowed = PUBLIC_PAGES,
-  disallow = NON_PUBLIC_PAGES
+  disallowed = NON_PUBLIC_PAGES
 ) {
-  allowed.map((page) => `Allow: ${page}`).join('\n')
-  disallow.map((page) => `Disallow: ${page}`).join('\n')
-  return (
-    `User-agent: *\nAllow: ${allowed}\n` +
-    `User-agent: *\nDisallow: ${disallow}\n` +
-    `\nSitemap: ${origin}/sitemap.xml\n`
-  )
+  return [
+    'User-agent: *',
+    ...allowed.map((page) => `Allow: ${basePath}${page}`),
+    ...disallowed.map((page) => `Disallow: ${basePath}${page}`),
+    '',
+    `Sitemap: ${origin}/sitemap.xml`,
+    '',
+  ].join('\n')
 }
 
 module.exports = { PUBLIC_PAGES, buildSitemap, buildRobots, siteOrigin }
