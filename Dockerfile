@@ -12,7 +12,7 @@ RUN mkdir -p /data && chown node:node /data
 
 RUN npm run build
 
-RUN chown -R node:node /app
+RUN npm prune --omit=dev
 
 USER node
 
