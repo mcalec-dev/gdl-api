@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -8,7 +9,9 @@ export default defineConfig(({ command }) => ({
   appType: 'custom',
   publicDir: false,
   base: command === 'build' ? './' : '/',
+  plugins: [tailwindcss()],
   input: {
+    main: resolve(root, 'public/css/main.css'),
     admin: resolve(root, 'public/js/admin.js'),
     announcements: resolve(root, 'public/js/announcements.js'),
     contextmenu: resolve(root, 'public/js/contextmenu.js'),

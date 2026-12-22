@@ -11,6 +11,7 @@ const MANIFEST_PATH = path.resolve(
   '.vite',
   'manifest.json'
 )
+const STYLESHEET_KEY = 'public/css/main.css'
 
 /**
  * @typedef {Object} ViteManifestEntry
@@ -99,6 +100,18 @@ async function getViteAssets(entry) {
 }
 
 /**
+ * @returns {Promise<string>}
+ */
+async function getViteStylesheet() {
+  const manifest = await loadManifest()
+  const chunk = manifest[STYLESHEET_KEY]
+  if (!chunk) {
+    throw new Error(`Vite stylesheet not found: ${STYLESHEET_KEY}`)
+  }
+  return chunk.file
+}
+
+/**
  * @returns {{ enabled: boolean, origin: string }}
  */
 function getViteConfig() {
@@ -111,5 +124,6 @@ function getViteConfig() {
 module.exports = {
   loadManifest,
   getViteAssets,
+  getViteStylesheet,
   getViteConfig,
 }

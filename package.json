@@ -19,9 +19,7 @@
     "lint:fix": "eslint . --fix",
     "format:check": "prettier . --check --config .prettierrc",
     "format:fix": "prettier . --write --config .prettierrc",
-    "tailwind:minify": "tailwindcss -c ./tailwind.config.js -o ./public/css/min/tailwind.min.css --minify",
-    "css:minify": "node ./utils/minify.js",
-    "build": "npm run tailwind:minify && npm run css:minify && npm run build:frontend && npm run licenses",
+    "build": "npm run build:frontend && npm run licenses",
     "build:frontend": "vite build",
     "typecheck": "npm run typecheck:api && npm run typecheck:public",
     "typecheck:api": "tsc -p ./tsconfig.json --noEmit",
@@ -85,6 +83,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@tailwindcss/cli": "^4.2.4",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/bcrypt": "^6.0.0",
     "@types/bytes": "^3.1.5",
     "@types/clean-css": "^4.2.11",

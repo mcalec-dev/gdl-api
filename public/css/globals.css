@@ -22,7 +22,7 @@ input:disabled {
 /* lexend */
 @font-face {
   font-family: lexend;
-  src: url('/font/Lexend.ttf') format('truetype');
+  src: url('../font/Lexend.ttf') format('truetype');
   font-style: normal;
   font-display: swap;
 }
@@ -30,13 +30,13 @@ input:disabled {
 /* montserrat */
 @font-face {
   font-family: montserrat;
-  src: url('/font/Montserrat.ttf') format('truetype');
+  src: url('../font/Montserrat.ttf') format('truetype');
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: montserrat;
-  src: url('/font/Montserrat-Italic.ttf') format('truetype');
+  src: url('../font/Montserrat-Italic.ttf') format('truetype');
   font-style: italic;
   font-display: swap;
 }
@@ -44,13 +44,13 @@ input:disabled {
 /* OpenSans */
 @font-face {
   font-family: opensans;
-  src: url('/font/OpenSans.ttf') format('truetype');
+  src: url('../font/OpenSans.ttf') format('truetype');
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: opensans;
-  src: url('/font/OpenSans-Italic.ttf') format('truetype');
+  src: url('../font/OpenSans-Italic.ttf') format('truetype');
   font-style: italic;
   font-display: swap;
 }
@@ -58,13 +58,13 @@ input:disabled {
 /* Roboto */
 @font-face {
   font-family: roboto;
-  src: url('/font/Roboto.ttf') format('truetype');
+  src: url('../font/Roboto.ttf') format('truetype');
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: roboto;
-  src: url('/font/Roboto-Italic.ttf') format('truetype');
+  src: url('../font/Roboto-Italic.ttf') format('truetype');
   font-style: italic;
   font-display: swap;
 }

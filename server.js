@@ -44,7 +44,11 @@ const favicon = require('serve-favicon')
 const log = require('./utils/logHandler')
 const sendResponse = require('./utils/resUtils')
 const { startCron, stopCron } = require('./utils/cron')
-const { getViteAssets, getViteConfig } = require('./utils/vite')
+const {
+  getViteAssets,
+  getViteConfig,
+  getViteStylesheet,
+} = require('./utils/vite')
 const BodyParser = require('body-parser')
 
 const VITE_ENTRIES = [
@@ -119,11 +123,13 @@ async function initDB() {
 async function webVars() {
   const vite = getViteConfig()
   const viteAssets = {}
+  let viteStylesheet = ''
   if (!vite.enabled) {
     const assets = await Promise.all(
       VITE_ENTRIES.map(async (entry) => [entry, await getViteAssets(entry)])
     )
     Object.assign(viteAssets, Object.fromEntries(assets))
+    viteStylesheet = await getViteStylesheet()
   }
   return {
     title: NAME,
@@ -137,6 +143,7 @@ async function webVars() {
     basePath: BASE_PATH,
     vite,
     viteAssets,
+    viteStylesheet,
   }
 }
 
