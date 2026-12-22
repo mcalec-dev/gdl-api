@@ -297,7 +297,6 @@ async function initApp() {
       hsts: {
         maxAge: COOKIE_MAX_AGE,
         includeSubDomains: true,
-        preload: true,
       },
       nosniff: true,
       referrerPolicy: 'same-origin',
