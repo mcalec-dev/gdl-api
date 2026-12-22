@@ -240,7 +240,7 @@ router.post(
   requireRole('admin'),
   async (req, res) => {
     await cache.purge()
-    return sendResponse(res, 201).json({ message: 'Cache purged' })
+    return sendResponse(res, 204)
   }
 )
 

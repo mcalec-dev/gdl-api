@@ -1,4 +1,5 @@
 const router = require('express').Router()
+const { BASE_PATH } = /** @type {any} */ (require('../../../config'))
 const log = require('../../../utils/logHandler')
 const { requireRole } = require('../../../utils/authUtils')
 const Announcement = require('../../../models/Announcement')
@@ -48,7 +49,8 @@ router.post(
       await createdAnncouncement.save()
       await cache.del('announcements:public')
       log.debug('Announcement created:', createdAnncouncement)
-      return sendResponse(res, 204)
+      res.location(`${BASE_PATH}/api/admin/announcements/${uuid}`)
+      return sendResponse(res, 201).json({ uuid })
     } catch (error) {
       log.error('Error creating announcement:', error)
       return sendResponse.error(res, 500, 'Error creating announcement')

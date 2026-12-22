@@ -133,6 +133,7 @@ router.post(
       await cache.delPattern(
         `pool:list:${String(/** @type {any} */ (req.user)?.uuid)}:`
       )
+      res.location(`${config.BASE_PATH}/api/pool/${createdPool.uuid}`)
       return sendResponse(res, 201).json(serializePool(createdPool))
     } catch (error) {
       log.error('Error creating pool:', error)

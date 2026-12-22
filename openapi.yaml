@@ -1339,6 +1339,11 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '201':
           description: Pool created successfully
+          headers:
+            Location:
+              description: Path of the new pool
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2729,15 +2734,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '201':
+        '204':
           description: Caches purged successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
   /admin/announcements:
     get:
       tags:
@@ -2782,8 +2780,20 @@ paths:
               required:
                 - title
       responses:
-        '204':
+        '201':
           description: Announcement created successfully
+          headers:
+            Location:
+              description: Path of the new announcement
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid:
+                    type: string
         '400':
           description: Title is required
           content:
