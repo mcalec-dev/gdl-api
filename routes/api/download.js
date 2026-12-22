@@ -3,9 +3,9 @@ const log = require('../../utils/logHandler')
 const { requireRole } = require('../../utils/authUtils')
 const File = require('../../models/File')
 const fs = require('fs').promises
+const path = require('path')
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
 const { normalizeMimeType } = require('../../utils/file/mimeAndHash')
 
 /**
@@ -36,24 +36,18 @@ async function handleDownload(req, res) {
       log.error('File not accessible:', filePath, error)
       return sendResponse.error(res, 404, 'File not accessible')
     }
-    const stat = await fs.stat(filePath)
     res.attachment(file.name)
-    res.setHeader(
-      'Content-Type',
-      normalizeMimeType(file.mime) || 'application/octet-stream'
-    )
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Content-Length', stat.size)
-    res.setHeader('Accept-Ranges', 'bytes')
-    res.setHeader('Last-Modified', new Date(file.modified).toUTCString())
-    if (checkETag(req, res, file.hash)) return
-    const fileStream = require('fs').createReadStream(filePath)
-    fileStream.pipe(res)
-    fileStream.on('error', (error) => {
-      log.error('File streaming error:', error)
-      if (!res.headersSent) {
-        return sendResponse.error(res, 500, 'Error streaming file')
-      }
+    res.type(normalizeMimeType(file.mime) || 'application/octet-stream')
+    res.set('X-Content-Type-Options', 'nosniff')
+    const isPost = req.method === 'POST'
+    if (isPost) {
+      // conditional and range requests only apply to GET and HEAD here
+      delete req.headers['if-none-match']
+      delete req.headers['if-modified-since']
+    }
+    return res.sendFile(path.resolve(filePath), {
+      acceptRanges: !isPost,
+      dotfiles: 'allow',
     })
   } catch (error) {
     log.error('Download error:', error)
