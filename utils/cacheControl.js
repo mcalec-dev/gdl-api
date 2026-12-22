@@ -5,7 +5,7 @@ const POLICIES = {
   privateShort: 'private, max-age=30, must-revalidate',
   privateVeryShort: 'private, max-age=10, must-revalidate',
   privateMedium: 'private, max-age=300, must-revalidate',
-  privateImmutable: 'private, max-age=31536000, immutable',
+  privateRevalidate: 'private, no-cache',
 }
 
 /** @typedef {keyof typeof POLICIES} CachePolicy */

@@ -66,7 +66,7 @@ async function handleDownload(req, res) {
 
 router.get(
   '/',
-  cacheControl('privateImmutable'),
+  cacheControl('privateRevalidate'),
   requireRole('user'),
   async (req, res) => {
     await handleDownload(req, res)
@@ -75,7 +75,7 @@ router.get(
 
 router.post(
   '/',
-  cacheControl('privateImmutable'),
+  cacheControl('privateRevalidate'),
   requireRole('user'),
   async (req, res) => {
     await handleDownload(req, res)

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto')
 const log = require('./logHandler')
 const User = require('../models/User')
+const sendResponse = require('./resUtils')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
 
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
@@ -72,10 +73,7 @@ function saveSession(req) {
 
 /** @param {import('express').Response} res @param {number} status @param {string} message */
 function sendAuthError(res, status, message) {
-  return res.status(status).json({
-    message,
-    status,
-  })
+  return sendResponse(res, status, message)
 }
 
 /** @param {any} user @param {string} role */
@@ -195,10 +193,7 @@ async function enforceActiveSession(req, res, next) {
     }
     const rejectSession = () => {
       res.clearCookie('connect.sid', { path: '/' })
-      return res.status(401).json({
-        status: 401,
-        message: 'Session expired or revoked',
-      })
+      return sendAuthError(res, 401, 'Session expired or revoked')
     }
     if (!req.session) {
       return rejectSession()

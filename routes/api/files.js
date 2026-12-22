@@ -465,7 +465,7 @@ router.get(
             res.type('image/gif')
             res.set({
               'Content-Disposition': `inline; filename="${filename}"`,
-              'Cache-Control': 'public, max-age=31536000, immutable',
+              'Cache-Control': 'no-cache',
               'X-Content-Type-Options': 'nosniff',
             })
             await maybeUpsertAccessed(realPath, false)
