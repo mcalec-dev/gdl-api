@@ -194,16 +194,8 @@ router.get(
     }
     const { collection, author, splat } = validatedParams
     const resolvedBaseDir = path.resolve(BASE_DIR)
-    const pathComponents = [collection, author, splat]
-      .filter(Boolean)
-      .map((component) => {
-        try {
-          return decodeURIComponent(/** @type {string} */ (component))
-        } catch (error) {
-          log.error('Failed to decode URI component:', component, error)
-          return component
-        }
-      })
+    // express already decodes route params
+    const pathComponents = [collection, author, splat].filter(Boolean)
     let realPath = safePath(resolvedBaseDir, ...pathComponents)
     if (!realPath) {
       log.debug(
