@@ -36,10 +36,15 @@ async function resolveHost(req) {
   return Promise.resolve(config.HOST)
 }
 
+/** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req */
+async function getRequestOrigin(req) {
+  const host = await resolveHost(req)
+  return `${getProtocol(req)}://${host}`
+}
+
 /** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req @param {string} suffix */
 async function buildReqUrl(req, suffix = '') {
-  const host = await resolveHost(req)
-  return `${getProtocol(req)}://${host}${getBasePath()}${suffix}`
+  return `${await getRequestOrigin(req)}${getBasePath()}${suffix}`
 }
 
 /** @param {string} url */
@@ -146,5 +151,6 @@ module.exports = {
   constructApiUrl,
   getApiUrl,
   getHostUrl,
+  getRequestOrigin,
   allowedCorsOrigins,
 }

@@ -3,7 +3,7 @@ const log = require('../../utils/logHandler')
 const File = require('../../models/File')
 const { requireRole } = require('../../utils/authUtils')
 const { cacheControl } = require('../../utils/cacheControl')
-const { getHostUrl } = require('../../utils/urlUtils')
+const { getRequestOrigin } = require('../../utils/urlUtils')
 const sendResponse = require('../../utils/resUtils')
 router.get(
   '/',
@@ -23,7 +23,7 @@ router.get(
         collection: String(randomImage.collection),
         author: String(randomImage.author),
         size: Number(randomImage.size),
-        url: String((await getHostUrl(req)) + randomImage.paths.remote),
+        url: String((await getRequestOrigin(req)) + randomImage.paths.remote),
         created: randomImage.created,
         modified: randomImage.modified,
         type: String(randomImage.type),
