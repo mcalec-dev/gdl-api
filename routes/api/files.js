@@ -579,6 +579,10 @@ router.get(
           await maybeUpsertAccessed(realPath, false)
           res.type('text/html; charset=utf-8')
           res.set('X-Content-Type-Options', 'nosniff')
+          res.set(
+            'Content-Security-Policy',
+            "sandbox; default-src 'none'; img-src data:"
+          )
           return res.status(200).send(result.value)
         } catch (error) {
           log.error('Error in mammoth doc conversion:', error)
