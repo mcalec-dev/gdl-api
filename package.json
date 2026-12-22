@@ -57,7 +57,6 @@
     "file-type": "^22",
     "filename-reserved-regex": "^4",
     "helmet": "^8",
-    "isbot": "^5",
     "js-yaml": "^4",
     "lusca": "^1",
     "mammoth": "^1",
