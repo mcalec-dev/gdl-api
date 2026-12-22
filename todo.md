@@ -83,3 +83,64 @@
   - evaluate `@vercel/ncc` or Rolldown for backend bundling
   - test native addon compatibility and external asset handling
   - determine the minimum supported Node.js version for distribution
+
+## code cleanup
+
+from the dead code review of the heavy endpoints. items marked (from reading) were not tested
+
+### fix first
+
+- damaged images can crash the server, no login needed:
+  - a cut off png or jpg with `?scale=50` or `?quality=1` reaches `process.exit(1)` in `server.js`
+  - add error handlers to the three image streams in `routes/api/files.js` (`metadataTransformer.pipe` twice, `transformer.pipe` once)
+  - the gif path already has a handler to copy from
+- `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
+- files two or more folders below the author skip the openapi checks:
+  - `?scale=abc` alone returns 200
+  - `?kernel=Cubic&scale=50&gif=true` returns 500
+- `?scale=-50` returns 500 and should be 400
+- `.doc` files go to `mammoth`, which only reads `.docx`, so they return 500
+- search (from reading):
+  - directories are labelled `file` because the label depends on `collection`, which directories also have
+  - result urls drop the port
+- uploads (from reading):
+  - nothing reads files back out of GridFS
+  - if GridFS is not ready the upload logs an error but still returns 200
+
+### safe to delete
+
+- `routes/api/files.js`:
+  - the `!req.user` check in the root listing, `requireRole` already covers it
+  - the `PAGINATION_LIMIT` fallback for folder listings without pagination
+  - `shouldFetchMetadata`, it only splits the cache, and `meta`/`includeMetadata` in the docs
+- `utils/video/convert.js`: `shouldConvertVideo`, `shouldConvertAudio`, `getExtension`, the `extension` fields, `codecAliasMap`, and the last audio fallback
+- `utils/image/convert.js`: every format except gif, plus `w` and `h`
+- `utils/image/resize.js`: the width/height paths and `normalizeResizeOptions`
+- `utils/urlUtils.js`: the nine unused functions from `normalizeUrl` to `getApiUrl` and their private helpers
+  - then remove `normalize-url`, `encodeurl`, and `@types/encodeurl`
+- `utils/pathUtils.js`: `normalizeAndEncodePath` and `hasAllowedFileExtension`
+- `utils/authUtils.js`: `requireAnyRole` and `requireAuth`
+- `utils/file/listing.js`: the `isRoot` option and the second `DISALLOWED_DIRS` check
+  - keep the `DISALLOWED_FILES` check, it catches dotfiles
+- `utils/file/upsert.js`: the `isDirectory` option in `deleteEntry`
+- cache clears for keys nothing writes: `pool:<uuid>:true` and `files:`
+- small ones:
+  - the second `currentUser.oauth` check when unlinking in `routes/api/auth/provider.js`
+  - the `!req.user` check in `routes/api/admin/index.js`
+  - the unreachable end of `findLimited` in `utils/search/repository.js`
+  - unused exports `generateColor`, `requestLogger`, and `getSessionStore`
+
+### merge duplicates
+
+- root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win)
+- the resize and metadata branches in `routes/api/files.js` into one image sending helper, which also fixes the crash in one place
+- the file uuid lookup in `routes/api/pool.js`, it appears four times
+- the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js`
+- the kernel list in `utils/file/typeGuards.js` and `utils/image/resize.js`
+- `routes/api/uuid.js` queries both files and directories when only one is needed
+
+### decide
+
+- admin: 13 routes only return 501, and `topTags` and `flags` are always empty or 0 even though the dashboard shows them
+- GridFS: `downloadFile`, `getFileInfo`, `deleteFile`, `listFiles`, and `fileExists` are unused, keep them if uploads will be served
+- `UPSERT_ON_ACCESS=dir` does nothing because only file requests trigger it
