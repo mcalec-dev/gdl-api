@@ -97,7 +97,7 @@ function sendResponse(res, status, message = null, options = {}) {
   if (message !== null) {
     sent = true
     res.status(status).json({ message, status })
-  } else if (status < 400) {
+  } else if (status >= 400) {
     sent = true
     res
       .status(status)
