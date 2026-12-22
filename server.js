@@ -52,6 +52,8 @@ const {
 const BodyParser = require('body-parser')
 const { MulterError } = require('multer')
 
+const HSTS_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
+
 const VITE_ENTRIES = [
   'admin',
   'announcements',
@@ -291,8 +293,14 @@ async function initApp() {
   app.use(
     helmet({
       contentSecurityPolicy: false,
+      strictTransportSecurity: false,
     })
   )
+  const hsts = helmet.strictTransportSecurity({
+    maxAge: HSTS_MAX_AGE_SECONDS,
+    includeSubDomains: true,
+  })
+  app.use((req, res, next) => (req.secure ? hsts(req, res, next) : next()))
   app.use(
     lusca({
       xframe: 'SAMEORIGIN',
@@ -300,10 +308,6 @@ async function initApp() {
       csp: {
         policy: {},
         reportOnly: true,
-      },
-      hsts: {
-        maxAge: COOKIE_MAX_AGE,
-        includeSubDomains: true,
       },
       nosniff: true,
       referrerPolicy: 'same-origin',
