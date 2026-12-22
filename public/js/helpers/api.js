@@ -37,7 +37,9 @@ let iconsRequest = null
  */
 function getResponseErrorMessage(payload, status) {
   if (isRecord(payload)) {
-    const message = toDisplayText(payload.message || payload.error)
+    const message = toDisplayText(
+      payload.detail || payload.message || payload.error
+    )
     if (message) return message
   }
   if (typeof payload === 'string' && payload.trim()) return payload.trim()

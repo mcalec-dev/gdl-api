@@ -63,4 +63,9 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
   })
 })
 
+router.use((req, res) => {
+  log.debug('API route not found:', req.originalUrl)
+  return sendResponse.error(res, 404, 'API route not found')
+})
+
 module.exports = router

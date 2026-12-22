@@ -251,6 +251,8 @@ async function initApp() {
       max: RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
+      handler: (req, res, next, options) =>
+        sendResponse.error(res, options.statusCode, options.message),
       validate: {
         trustProxy: true,
         xForwardedForHeader: true,
