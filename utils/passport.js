@@ -4,7 +4,6 @@ const uuidv4 = require('uuid').v4
 const User = require('../models/User')
 const log = require('./logHandler')
 const { getRequestIp, getRequestUserAgent } = require('./requestUtils')
-const { consumeOAuthState } = require('./authUtils')
 const config = /** @type {any} */ (require('../config'))
 const HOST = typeof config.HOST === 'string' ? config.HOST : ''
 const BASE_PATH = typeof config.BASE_PATH === 'string' ? config.BASE_PATH : ''
@@ -97,25 +96,14 @@ async function ensureUniqueUsername(baseUsername) {
  * @param {any} profile
  * @param {string} provider
  * @param {(error: any, user?: any, info?: any) => void} done
- * @param {{ action?: 'login' | 'link', expectedUserId?: string, providerKey?: string }} [options]
+ * @param {string} [providerKey]
  */
-async function applyOAuthLogin(req, profile, provider, done, options = {}) {
-  const { action = 'login', expectedUserId, providerKey } = options
-  const stateToken =
-    typeof req?.query?.state === 'string' ? req.query.state : ''
-  const sessionState = stateToken
-    ? consumeOAuthState({
-        sessionId: req.sessionID,
-        provider,
-        state: stateToken,
-        action,
-        expectedUserId,
-      })
-    : null
-  if (stateToken && !sessionState) {
-    log.warn('Rejected OAuth callback for provider:', provider)
-    return done(new Error('Invalid or expired OAuth state'))
+async function applyOAuthLogin(req, profile, provider, done, providerKey) {
+  // set by the callback route once the state has been checked
+  if (!req.oauthState) {
+    return done(new Error('Missing OAuth state'))
   }
+  const { action, userId: expectedUserId } = req.oauthState
 
   const uuid = uuidv4()
   req.oauthSessionUuid = uuid
@@ -237,14 +225,13 @@ if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
        */
       async (req, accessToken, refreshToken, profile, done) => {
         try {
-          const providerAction =
-            req?.user && req.isAuthenticated?.() ? 'link' : 'login'
-          return applyOAuthLogin(req, profile, 'github', done, {
-            action: providerAction,
-            expectedUserId:
-              providerAction === 'link' ? req.user?.uuid : undefined,
-            providerKey: 'oauth.github.id',
-          })
+          return await applyOAuthLogin(
+            req,
+            profile,
+            'github',
+            done,
+            'oauth.github.id'
+          )
         } catch (error) {
           log.error('Error in GitHub strategy:', error)
           return done(error)
@@ -276,14 +263,13 @@ if (config.DISCORD_CLIENT_ID && config.DISCORD_CLIENT_SECRET) {
         // @ts-ignore
         async (req, accessToken, refreshToken, profile, done) => {
           try {
-            const providerAction =
-              req?.user && req.isAuthenticated?.() ? 'link' : 'login'
-            return applyOAuthLogin(req, profile, 'discord', done, {
-              action: providerAction,
-              expectedUserId:
-                providerAction === 'link' ? req.user?.uuid : undefined,
-              providerKey: 'oauth.discord.id',
-            })
+            return await applyOAuthLogin(
+              req,
+              profile,
+              'discord',
+              done,
+              'oauth.discord.id'
+            )
           } catch (error) {
             log.error('Error in Discord strategy:', error)
             return done(error)

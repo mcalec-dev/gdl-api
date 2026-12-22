@@ -8,7 +8,10 @@ const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
 const sendResponse = require('../../../utils/resUtils')
 const { getHostUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
-const { createOAuthState } = require('../../../utils/authUtils')
+const {
+  createOAuthState,
+  consumeOAuthState,
+} = require('../../../utils/authUtils')
 
 /**
  * @typedef {object} OAuthAccount
@@ -48,12 +51,18 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
 router.get(
   ['/callback/:provider', '/callback/:provider/'],
   cacheControl('noStore'),
-  (req, res, next) => {
+  async (req, res, next) => {
     const provider = req.params.provider
     if (!isAllowedProvider(provider)) {
       log.debug('Provider mismatch:', provider)
       return sendResponse.error(res, 400, 'Invalid provider')
     }
+    const oauthState = await consumeOAuthState(req, provider)
+    if (!oauthState) {
+      log.warn('Rejected OAuth callback for provider:', provider)
+      return res.redirect(302, '/')
+    }
+    req.oauthState = oauthState
     passport.authenticate(
       provider,
       /** @param {unknown} err @param {AuthenticatedUser | false | null} oauthUser */
@@ -115,11 +124,9 @@ router.get(
       return sendResponse.error(res, 400, 'Invalid provider')
     }
     try {
-      const state = createOAuthState({
-        sessionId: req.sessionID,
+      const state = await createOAuthState(req, {
         provider,
         action: 'login',
-        expiresInMs: 5 * 60 * 1000,
       })
       const options =
         provider === 'github'
@@ -151,12 +158,10 @@ router.get(
       return sendResponse.error(res, 400, 'Provider already linked')
     }
     try {
-      const state = createOAuthState({
-        sessionId: req.sessionID,
+      const state = await createOAuthState(req, {
         provider,
         action: 'link',
-        userId: currentUser.uuid || currentUser.id,
-        expiresInMs: 5 * 60 * 1000,
+        userId: currentUser.uuid,
       })
       const options =
         provider === 'github'

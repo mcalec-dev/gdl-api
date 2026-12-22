@@ -4,30 +4,6 @@ const User = require('../models/User')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
 
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
-const OAUTH_STATE_CLEANUP_INTERVAL_MS = 60 * 1000
-const MAX_OAUTH_STATE_RECORDS = 10000
-const oauthStateStore = new Map()
-
-/**
- * @typedef {object} OAuthStateRecord
- * @property {string} token
- * @property {string} sessionId
- * @property {string} provider
- * @property {'login' | 'link'} action
- * @property {string} [userId]
- * @property {number} createdAt
- * @property {number} expiresAt
- * @property {boolean} used
- */
-
-function purgeExpiredOAuthStates() {
-  const now = Date.now()
-  for (const [token, record] of oauthStateStore) {
-    if (record.expiresAt <= now) oauthStateStore.delete(token)
-  }
-}
-
-setInterval(purgeExpiredOAuthStates, OAUTH_STATE_CLEANUP_INTERVAL_MS).unref()
 
 /** @param {any} user */
 function serializePublicUser(user) {
@@ -43,70 +19,55 @@ function serializePublicUser(user) {
   }
 }
 
-/** @param {{sessionId: string, provider: string, action?: 'login'|'link', userId?: string, expiresInMs?: number}} input */
-function createOAuthState({
-  sessionId,
-  provider,
-  action = 'login',
-  userId,
-  expiresInMs = OAUTH_STATE_TTL_MS,
-}) {
-  if (!sessionId || !provider || !['login', 'link'].includes(action)) {
-    throw new TypeError('Invalid OAuth state parameters')
-  }
-  const token = crypto.randomBytes(32).toString('hex')
-  const now = Date.now()
-  const record = {
-    token,
-    sessionId,
+/**
+ * Creates a single use state and saves it in the visitor's session.
+ *
+ * @param {import('express').Request} req
+ * @param {{provider: string, action: 'login' | 'link', userId?: string}} input
+ * @returns {Promise<string>}
+ */
+async function createOAuthState(req, { provider, action, userId }) {
+  const state = crypto.randomBytes(32).toString('hex')
+  // visitors who never finish logging in should not leave long lived sessions
+  if (!req.user) req.session.cookie.maxAge = OAUTH_STATE_TTL_MS
+  req.session.oauthState = {
+    state,
     provider,
     action,
     userId,
-    createdAt: now,
-    expiresAt: now + expiresInMs,
-    used: false,
+    expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
   }
-  while (oauthStateStore.size >= MAX_OAUTH_STATE_RECORDS) {
-    const oldestToken = oauthStateStore.keys().next().value
-    if (!oldestToken) break
-    oauthStateStore.delete(oldestToken)
-  }
-  oauthStateStore.set(token, record)
-  return token
+  await saveSession(req)
+  return state
 }
 
-/** @param {{sessionId: string, provider: string, state?: string, action?: 'login'|'link', expectedUserId?: string}} input */
-function consumeOAuthState({
-  sessionId,
-  provider,
-  state,
-  action = 'login',
-  expectedUserId,
-}) {
-  if (!state || typeof state !== 'string') return null
-  const record = oauthStateStore.get(state)
-  if (!record) return null
-  if (record.expiresAt <= Date.now()) {
-    oauthStateStore.delete(state)
+/**
+ * Checks the callback state against the session and removes it so it cannot be
+ * used again.
+ *
+ * @param {import('express').Request} req
+ * @param {string} provider
+ * @returns {Promise<import('express-session').OAuthState | null>}
+ */
+async function consumeOAuthState(req, provider) {
+  const record = req.session?.oauthState
+  if (!record || req.query.state !== record.state) return null
+  delete req.session.oauthState
+  await saveSession(req)
+  if (record.provider !== provider || record.expiresAt <= Date.now()) {
     return null
   }
-  if (record.sessionId !== sessionId) return null
-  if (record.provider !== provider) return null
-  if (record.action !== action) return null
-  if (record.used) return null
-  if (typeof expectedUserId === 'string' && record.userId !== expectedUserId) {
-    oauthStateStore.delete(state)
-    return null
-  }
-  record.used = true
-  oauthStateStore.delete(state)
-  return {
-    token: record.token,
-    sessionId: record.sessionId,
-    provider: record.provider,
-    action: record.action,
-    userId: record.userId,
-  }
+  return record
+}
+
+/**
+ * @param {import('express').Request} req
+ * @returns {Promise<void>}
+ */
+function saveSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.save((error) => (error ? reject(error) : resolve()))
+  })
 }
 
 /** @param {import('express').Response} res @param {number} status @param {string} message */
