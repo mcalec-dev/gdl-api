@@ -343,6 +343,8 @@ async function initRoutes() {
       validateResponses: false,
       validateRequests: true,
       validateSecurity: false,
+      // multer handles uploads after the role check, parsing twice breaks them
+      ignorePaths: /^\/api\/upload\/?$/i,
       ignoreUndocumented: true,
     })
   )
