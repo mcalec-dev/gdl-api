@@ -345,7 +345,12 @@ async function initRoutes() {
       validateRequests: true,
       validateSecurity: false,
       // multer handles uploads after the role check, parsing twice breaks them
-      ignorePaths: /^\/api\/upload\/?$/i,
+      ignorePaths: (/** @type {string} */ path) =>
+        [path, path.slice(String(BASE_PATH).length)].some((value) =>
+          /^\/+api\/upload\/?$/i.test(value)
+        ),
+      // BASE_PATH is not part of the paths in the spec
+      useRequestUrl: true,
       ignoreUndocumented: true,
     })
   )
