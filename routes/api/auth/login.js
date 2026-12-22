@@ -13,15 +13,12 @@ const { cacheControl } = require('../../../utils/cacheControl')
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
-    log.debug(
-      'User already logged in:',
-      /** @type {any} */ (req.user)?.username
-    )
+    log.info('User already logged in:', /** @type {any} */ (req.user)?.username)
     return sendResponse.error(res, 403, 'Already logged in')
   }
   const { username, email, password } = req.body
   if ((!username && !email) || !password) {
-    log.debug('Username/email or password was not provided')
+    log.warn('Username/email or password was not provided')
     return sendResponse.error(
       res,
       400,
@@ -29,7 +26,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     )
   }
   if (email && !validator.isEmail(email)) {
-    log.debug('Invalid email format:', email)
+    log.warn('Invalid email format:', email)
     return sendResponse.error(res, 400, 'Invalid email format')
   }
   let user
@@ -39,20 +36,20 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     user = await User.findOne({ username: { $eq: username } })
   }
   if (!user) {
-    log.debug('User not found:', username, email)
+    log.warn('User not found:', username, email)
     return sendResponse.error(res, 400, 'User not found')
   }
   if (!user.password) {
-    log.debug('No password set for user:', username, email)
+    log.warn('No password set for user:', username, email)
     return sendResponse.error(res, 400, 'No password set for this account')
   }
   if (user.status === 'inactive' || user.status === 'banned') {
-    log.debug('Blocked inactive or banned login attempt:', user.username)
+    log.warn('Blocked inactive or banned login attempt:', user.username)
     return sendResponse.error(res, 403, 'Account is inactive or banned')
   }
   const match = await bcrypt.compare(password, user.password)
   if (!match) {
-    log.debug('Password mismatch:', username, email)
+    log.warn('Password mismatch:', username, email)
     return sendResponse.error(res, 400, 'Invalid password')
   }
   try {

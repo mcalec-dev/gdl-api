@@ -24,12 +24,16 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
   }
   const existingUser = await User.findOne({
     $or: [
-      { username },
-      ...(registeredEmail ? [{ email: registeredEmail }] : []),
+      { username: { $eq: username } },
+      ...(registeredEmail ? [{ email: { $eq: registeredEmail } }] : []),
     ],
   })
   if (existingUser) {
-    log.debug('Username or email already exists:', existingUser)
+    log.warn(
+      'Username or email already exists:',
+      existingUser.username,
+      existingUser.email
+    )
     return sendResponse.error(res, 409, 'Username or email already exists')
   }
   const hash = await bcrypt.hash(password, 10)
