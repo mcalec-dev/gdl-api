@@ -8,18 +8,37 @@ const POLICIES = {
   privateImmutable: 'private, max-age=31536000, immutable',
 }
 
+/** @typedef {keyof typeof POLICIES} CachePolicy */
+
 /**
- * @param {keyof typeof POLICIES} policyName
+ * @param {CachePolicy} policyName
+ * @returns {string}
+ */
+function getPolicy(policyName) {
+  const value = POLICIES[policyName]
+  if (!value) throw new Error(`Unknown cache policy: ${policyName}`)
+  return value
+}
+
+/**
+ * @param {import('express').Response} res
+ * @param {CachePolicy} policyName
+ */
+function setCachePolicy(res, policyName) {
+  res.set('Cache-Control', getPolicy(policyName))
+  if (policyName !== 'noStore') res.set('Vary', 'Cookie')
+}
+
+/**
+ * @param {CachePolicy} policyName
  * @returns {import('express').RequestHandler}
  */
 function cacheControl(policyName) {
-  const value = POLICIES[policyName]
-  if (!value) throw new Error(`Unknown cache policy: ${policyName}`)
+  getPolicy(policyName)
   return (req, res, next) => {
-    res.set('Cache-Control', value)
-    if (policyName !== 'noStore') res.set('Vary', 'Cookie')
+    setCachePolicy(res, policyName)
     next()
   }
 }
 
-module.exports = { cacheControl, POLICIES }
+module.exports = { cacheControl, setCachePolicy, POLICIES }

@@ -1,6 +1,11 @@
 const { STATUS_CODES } = require('http')
 const log = require('./logHandler')
-const { POLICIES } = require('./cacheControl')
+const { POLICIES, setCachePolicy } = require('./cacheControl')
+
+/**
+ * @typedef {object} ResponseOptions
+ * @property {import('./cacheControl').CachePolicy} [cache]
+ */
 
 /**
  * @param {import('express').Response} res
@@ -9,6 +14,19 @@ const { POLICIES } = require('./cacheControl')
  */
 function noStoreOnError(res, status) {
   if (status >= 400) res.set('Cache-Control', POLICIES.noStore)
+}
+
+/**
+ * @param {import('express').Response} res
+ * @param {number} status
+ * @param {ResponseOptions} [options]
+ */
+function applyCache(res, status, options = {}) {
+  if (status >= 400) {
+    noStoreOnError(res, status)
+  } else if (options.cache) {
+    setCachePolicy(res, options.cache)
+  }
 }
 
 /**
@@ -38,8 +56,9 @@ function validate(res, status, message = null) {
  * @param {import('express').Response} res
  * @param {number} status
  * @param {object} json
+ * @param {ResponseOptions} [options]
  */
-function sendJson(res, status, json) {
+function sendJson(res, status, json, options = {}) {
   validate(res, status)
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
     throw new Error('JSON must be a non-null object')
@@ -48,7 +67,7 @@ function sendJson(res, status, json) {
     log.warn('Status code 204 should not include a JSON body.')
     return res.status(204).end()
   }
-  noStoreOnError(res, status)
+  applyCache(res, status, options)
   return res.status(status).json(json)
 }
 
@@ -56,9 +75,10 @@ function sendJson(res, status, json) {
  * @param {import('express').Response} res
  * @param {number} status
  * @param {string | null} [message]
+ * @param {ResponseOptions} [options]
  * @returns {{ json: (json: object) => unknown }}
  */
-function sendResponse(res, status, message = null) {
+function sendResponse(res, status, message = null, options = {}) {
   validate(res, status, message)
   if (status === 204) {
     if (message) {
@@ -73,7 +93,7 @@ function sendResponse(res, status, message = null) {
     }
   }
   let sent = false
-  noStoreOnError(res, status)
+  applyCache(res, status, options)
   if (message !== null) {
     sent = true
     res.status(status).json({ message, status })
