@@ -203,7 +203,6 @@ async function renderApp() {
     }
   )
   app.get(
-    // crawlers only read robots.txt from the host root
     [...new Set(['/robots.txt', `${BASE_PATH}/robots.txt`])],
     cacheControl('publicStatic'),
     async (req, res) => {
@@ -278,6 +277,7 @@ async function initApp() {
         maxAge: COOKIE_MAX_AGE,
         path: '/',
         httpOnly: true,
+        sameSite: 'lax',
       },
     })
   )
