@@ -66,6 +66,12 @@ function sendResponse(res, status, message = null) {
     sent = true
     res.status(status).json({ message, status })
   }
+  if (status < 400) {
+    sent = true
+    res
+      .status(status)
+      .json({ messsage: STATUS_CODES[status] ?? 'Error', status })
+  }
   return {
     /** @param {object} json */
     json: (json) => {
