@@ -25,9 +25,6 @@ async function handleDownload(req, res) {
       log.debug('File not found for uuid:', uuid)
       return sendResponse.error(res, 404, 'File not found')
     }
-    const filename = decodeURIComponent(
-      (file.name || '').replace(/[^a-zA-Z0-9.-]/g, '_')
-    )
     const filePath = file?.paths?.local
     if (!filePath) {
       log.error('File path not found for uuid:', uuid)
@@ -40,7 +37,7 @@ async function handleDownload(req, res) {
       return sendResponse.error(res, 404, 'File not accessible')
     }
     const stat = await fs.stat(filePath)
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+    res.attachment(file.name)
     res.setHeader(
       'Content-Type',
       normalizeMimeType(file.mime) || 'application/octet-stream'

@@ -1,5 +1,6 @@
 const router = require('express').Router()
 const path = require('path')
+const contentDisposition = require('content-disposition')
 const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
@@ -456,7 +457,9 @@ router.get(
               path.basename(realPath, path.extname(realPath)) + '.gif'
             res.type('image/gif')
             res.set({
-              'Content-Disposition': `inline; filename="${filename}"`,
+              'Content-Disposition': contentDisposition.create(filename, {
+                type: 'inline',
+              }),
               'Cache-Control': 'no-cache',
               'X-Content-Type-Options': 'nosniff',
             })

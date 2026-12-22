@@ -1,4 +1,5 @@
 const path = require('path')
+const contentDisposition = require('content-disposition')
 const log = require('../logHandler')
 const sendResponse = require('../resUtils')
 const { convertVideo, convertAudio, getMimeType } = require('./convert')
@@ -14,7 +15,9 @@ function streamTranscodedMedia(req, res, filePath, options) {
   const filename = `${path.basename(filePath, path.extname(filePath))}.${options.container}`
   res.set({
     'Content-Type': mimeType,
-    'Content-Disposition': `inline; filename="${filename}"`,
+    'Content-Disposition': contentDisposition.create(filename, {
+      type: 'inline',
+    }),
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
   })
