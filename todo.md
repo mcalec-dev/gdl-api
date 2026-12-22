@@ -22,16 +22,6 @@
 
 ## tasks
 
-- migrate the remaining CSS asset pipeline to Vite (v0.9):
-  - add Vite CSS entry points for Tailwind, `globals.css`, and `files.css`
-  - integrate Tailwind v4 into the Vite build
-  - load generated stylesheets through the Vite manifest in `views/partials/head.ejs`
-  - verify development mode, production builds, stylesheet ordering, and `BASE_PATH` deployments
-  - remove the legacy `tailwind:minify` and `css:minify` scripts
-  - remove `utils/minify.js`, `clean-css`, `@types/clean-css`, `fast-glob`, and `@tailwindcss/cli` once unused
-  - remove obsolete `public/css/min` assets after checking references
-  - remove `public/css/tailwind.css` and `public/css/globals.css` once unused
-
 - HTTP content negotiation and media-type handling:
   - use Express 5's built-in `req.accepts()` methods where possible
   - evaluate `content-type` for RFC 9110 Content-Type parsing, formatting, and validation
@@ -48,10 +38,6 @@
 - pm2:
   - keep as deployment tooling, not an application dependency
   - maintain and verify `ecosystem.config.js`
-
-- sitemap:
-  - evaluate `sitemap` for implementing a public sitemap
-  - exclude authenticated pages and private file listings
 
 - HTML sanitization:
   - audit untrusted HTML rendering and insertion points
