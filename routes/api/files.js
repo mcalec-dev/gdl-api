@@ -52,7 +52,7 @@ const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
 const { checkETag } = require('../../utils/etag')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
-const { sendStoredFile } = require('../../utils/file/send')
+const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
 
 router.get(
   '/',
@@ -438,14 +438,6 @@ router.get(
               log.debug('Failure converting image to gif')
               return sendResponse(res, 500, 'Failed to convert image to gif')
             }
-            convertedTransformer.on('error', (error) => {
-              log.error('Error during image conversion:', error)
-              if (!res.headersSent) {
-                sendResponse(res, 500, 'Failed to convert image to gif')
-              } else {
-                res.destroy()
-              }
-            })
             const filename =
               path.basename(realPath, path.extname(realPath)) + '.gif'
             res.type('image/gif')
@@ -457,8 +449,11 @@ router.get(
               'X-Content-Type-Options': 'nosniff',
             })
             await maybeUpsertAccessed(realPath, false)
-            convertedTransformer.pipe(res)
-            return
+            return sendImageStream(
+              res,
+              convertedTransformer,
+              'Failed to convert image to gif'
+            )
           }
           const mimeType =
             (await getFileMime(realPath)) || 'application/octet-stream'
@@ -480,8 +475,11 @@ router.get(
               if (metadataTransformer) {
                 res.type(mimeType)
                 await maybeUpsertAccessed(realPath, false)
-                metadataTransformer.pipe(res)
-                return
+                return sendImageStream(
+                  res,
+                  metadataTransformer,
+                  'Failed to process image'
+                )
               } else {
                 await maybeUpsertAccessed(realPath, false)
                 return await sendStoredFile(res, realPath)
@@ -490,8 +488,7 @@ router.get(
             if (transformer) {
               res.type(mimeType)
               await maybeUpsertAccessed(realPath, false)
-              transformer.pipe(res)
-              return
+              return sendImageStream(res, transformer, 'Failed to resize image')
             }
             if (transformer === null) {
               log.debug('Failure resizing image')
@@ -503,8 +500,11 @@ router.get(
             if (metadataTransformer) {
               res.type(mimeType)
               await maybeUpsertAccessed(realPath, false)
-              metadataTransformer.pipe(res)
-              return
+              return sendImageStream(
+                res,
+                metadataTransformer,
+                'Failed to process image'
+              )
             } else {
               await maybeUpsertAccessed(realPath, false)
               return await sendStoredFile(res, realPath)

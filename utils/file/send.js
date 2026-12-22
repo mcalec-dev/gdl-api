@@ -1,3 +1,5 @@
+const log = require('../logHandler')
+const sendResponse = require('../resUtils')
 const { getFileMime } = require('./mimeAndHash')
 
 // types a browser can run scripts from
@@ -19,4 +21,25 @@ async function sendStoredFile(res, filePath) {
   return res.sendFile(filePath)
 }
 
-module.exports = { sendStoredFile }
+/**
+ * Pipes a processed image and handles damaged files, since an unhandled stream
+ * error would stop the whole server.
+ *
+ * @param {import('express').Response} res
+ * @param {import('sharp').Sharp} image
+ * @param {string} errorMessage
+ */
+function sendImageStream(res, image, errorMessage) {
+  image.on('error', (error) => {
+    log.error(`${errorMessage}:`, error)
+    if (res.headersSent) {
+      res.destroy()
+      return
+    }
+    res.removeHeader('Content-Disposition')
+    sendResponse.error(res, 500, errorMessage)
+  })
+  image.pipe(res)
+}
+
+module.exports = { sendStoredFile, sendImageStream }
