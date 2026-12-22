@@ -71,11 +71,6 @@ function saveSession(req) {
   })
 }
 
-/** @param {import('express').Response} res @param {number} status @param {string} message */
-function sendAuthError(res, status, message) {
-  return sendResponse(res, status, message)
-}
-
 /** @param {any} user @param {string} role */
 function userHasRole(user, role) {
   return Boolean(user && Array.isArray(user.roles) && user.roles.includes(role))
@@ -91,7 +86,7 @@ function requireRole(role) {
     const reqAny = /** @type {any} */ (req)
     if (!req.user || !req.isAuthenticated()) {
       log.warn('Unauthorized access attempt')
-      return sendAuthError(res, 401, 'Unauthorized')
+      return sendResponse(res, 401, 'Unauthorized')
     }
     if (userHasRole(req.user, role)) {
       log.debug(`${reqAny.user?.username || 'unknown'} has role(s):`, role)
@@ -101,7 +96,7 @@ function requireRole(role) {
       `${reqAny.user?.username || 'unknown'}, doesn't have role(s):`,
       role
     )
-    return sendAuthError(res, 403, 'Forbidden')
+    return sendResponse(res, 403, 'Forbidden')
   }
 }
 
@@ -120,7 +115,7 @@ function requireAnyRole(roles) {
       return next()
     }
     log.warn('User does not have any of the roles:' + requiredRoles.join(','))
-    return sendAuthError(res, 403, 'Forbidden')
+    return sendResponse(res, 403, 'Forbidden')
   }
 }
 
@@ -129,25 +124,25 @@ function requireAuth(req, res, next) {
   const reqAny = /** @type {any} */ (req)
   if (!req.isAuthenticated()) {
     log.warn('Unauthorized access attempt: user not authenticated via passport')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (!req.user) {
     log.warn('Unauthorized access attempt: no user object in request')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (!req.session) {
     log.warn(
       'Unauthorized access attempt: no session found for user:',
       reqAny.user?.username || 'unknown'
     )
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (
     reqAny.session?.expires &&
     new Date(reqAny.session.expires) < new Date()
   ) {
     log.warn('Session expired for user:', reqAny.user?.username || 'unknown')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   log.debug(
     'User,',
@@ -193,7 +188,7 @@ async function enforceActiveSession(req, res, next) {
     }
     const rejectSession = () => {
       res.clearCookie('connect.sid', { path: '/' })
-      return sendAuthError(res, 401, 'Session expired or revoked')
+      return sendResponse(res, 401, 'Session expired or revoked')
     }
     if (!req.session) {
       return rejectSession()
