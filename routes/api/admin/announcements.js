@@ -78,8 +78,8 @@ router.put(
       const updatedAnnouncement = await Announcement.findOneAndUpdate(
         { uuid: { $eq: req.params.uuid } },
         {
-          title: String(title),
-          message: String(message),
+          ...(title !== undefined && { title: String(title) }),
+          ...(message !== undefined && { message: String(message) }),
           severity: String(severity),
           author: String(user?.username),
           modified: Date.now(),
