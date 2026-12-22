@@ -50,6 +50,7 @@ const {
   getViteStylesheet,
 } = require('./utils/vite')
 const BodyParser = require('body-parser')
+const { MulterError } = require('multer')
 
 const VITE_ENTRIES = [
   'admin',
@@ -385,6 +386,10 @@ async function initRoutes() {
             401,
             'Invalid or missing authentication token'
           )
+        }
+        if (error instanceof MulterError) {
+          const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
+          return sendResponse.error(res, status, error.message)
         }
         if (error?.status && error?.message) {
           return sendResponse.error(res, error.status, error.message)

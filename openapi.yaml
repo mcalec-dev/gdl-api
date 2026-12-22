@@ -1040,7 +1040,13 @@ paths:
                     type: string
                     description: The GridFS file ID
         '400':
-          description: No file provided or file too large
+          description: No file provided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: File is over the size limit
           content:
             application/json:
               schema:
