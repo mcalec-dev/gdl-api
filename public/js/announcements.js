@@ -33,18 +33,12 @@ async function fetchAnnouncements() {
       error: 'bg-red-600',
     }[utils.toDisplayText(data.severity)]
     if (severityClass) container.classList.add(severityClass)
-    titleElement.innerHTML = utils.escapeHtml(
-      (await utils.parseEmojis(utils.toDisplayText(data.title))).replace(
-        /\n/g,
-        '<br />'
-      )
-    )
-    messageElement.innerHTML = utils.escapeHtml(
-      (await utils.parseEmojis(utils.toDisplayText(data.message))).replace(
-        /\n/g,
-        '<br />'
-      )
-    )
+    titleElement.innerHTML = utils
+      .escapeHtml(await utils.parseEmojis(utils.toDisplayText(data.title)))
+      .replace(/\n/g, '<br />')
+    messageElement.innerHTML = utils
+      .escapeHtml(await utils.parseEmojis(utils.toDisplayText(data.message)))
+      .replace(/\n/g, '<br />')
     container.hidden = false
   } catch (error) {
     container.hidden = true
