@@ -32,7 +32,7 @@ async function buildExifPayload(mtime) {
       DateTimeDigitized: formatExifDateTime(mtime),
       ModifyDate: formatExifDateTime(mtime),
     },
-    ExifIFD: {
+    IFD2: {
       Software: 'sharp',
       ProcessingSoftware: 'sharp',
       Description: description,
