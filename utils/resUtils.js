@@ -1,5 +1,15 @@
 const { STATUS_CODES } = require('http')
 const log = require('./logHandler')
+const { POLICIES } = require('./cacheControl')
+
+/**
+ * @param {import('express').Response} res
+ * @param {number} status
+ * @returns {void}
+ */
+function noStoreOnError(res, status) {
+  if (status >= 400) res.set('Cache-Control', POLICIES.noStore)
+}
 
 /**
  * @param {import('express').Response} res
@@ -38,6 +48,7 @@ function sendJson(res, status, json) {
     log.warn('Status code 204 should not include a JSON body.')
     return res.status(204).end()
   }
+  noStoreOnError(res, status)
   return res.status(status).json(json)
 }
 
@@ -62,6 +73,7 @@ function sendResponse(res, status, message = null) {
     }
   }
   let sent = false
+  noStoreOnError(res, status)
   if (message !== null) {
     sent = true
     res.status(status).json({ message, status })
@@ -120,6 +132,7 @@ function sendError(res, status, message = null, options = {}) {
     ...(options.instance ? { instance: options.instance } : {}),
     ...extensions,
   }
+  noStoreOnError(res, status)
   return res.status(status).type('application/problem+json').json(problem)
 }
 
