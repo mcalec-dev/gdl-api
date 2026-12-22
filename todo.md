@@ -17,7 +17,7 @@
 - add cache control configuration for `sendResponse`
 - allow videos to be converted into gif format via `?gif=true` query param on `/files` endpoint
 - regression tests and tests in general
-- fix user modified since it should update the cookie expire date and sessions modified date too
+
 - public folder can be its own docker volume/folder
 
 ## tasks
