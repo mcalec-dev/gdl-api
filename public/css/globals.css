@@ -58,7 +58,7 @@ input:disabled {
 /* Roboto */
 @font-face {
   font-family: roboto;
-  src: url('/font/roboto.ttf') format('truetype');
+  src: url('/font/Roboto.ttf') format('truetype');
   font-style: normal;
   font-display: swap;
 }
