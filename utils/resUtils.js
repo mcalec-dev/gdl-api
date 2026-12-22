@@ -77,12 +77,11 @@ function sendResponse(res, status, message = null) {
   if (message !== null) {
     sent = true
     res.status(status).json({ message, status })
-  }
-  if (status < 400) {
+  } else if (status < 400) {
     sent = true
     res
       .status(status)
-      .json({ messsage: STATUS_CODES[status] ?? 'Error', status })
+      .json({ message: STATUS_CODES[status] ?? 'Error', status })
   }
   return {
     /** @param {object} json */
