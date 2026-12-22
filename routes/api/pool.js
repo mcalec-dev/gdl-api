@@ -157,7 +157,7 @@ router.get(
       if (!pool) {
         return sendResponse.error(res, 404, 'Pool not found')
       }
-      if (checkETag(req, res, pool.modified)) return
+      if (checkETag(req, res, new Date(pool.modified))) return
       return sendResponse(res, 200).json(serializePool(pool))
     } catch (error) {
       log.error('Error retrieving pool:', error)

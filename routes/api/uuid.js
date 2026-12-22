@@ -54,7 +54,7 @@ router.get(
           log.debug('Directory not found for UUID:', uuid)
           return sendResponse.error(res, 404, 'Directory not found')
         }
-        if (checkETag(req, res, entry.data.modified)) return
+        if (checkETag(req, res, new Date(entry.data.modified))) return
         return sendResponse(res, 200).json(entry.data)
       } else {
         log.debug('Invalid type parameter value:', type)

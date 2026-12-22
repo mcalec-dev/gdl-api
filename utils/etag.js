@@ -5,9 +5,9 @@
  * @returns {boolean}
  */
 function checkETag(req, res, value) {
-  const etag = `W/"${String(value)}"`
-  res.set('ETag', etag)
-  if (req.headers['if-none-match'] === etag) {
+  const tag = value instanceof Date ? value.getTime() : value
+  res.set('ETag', `W/"${String(tag)}"`)
+  if (req.fresh) {
     res.status(304).end()
     return true
   }
