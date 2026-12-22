@@ -12,10 +12,14 @@
   - duplicate file checks
   - processing gallery-dl imports and retries
   - purging expired cache entries after cache invalidation support is added
+    - partial: invalidation and the manual admin purge work, and redis keys expire on their own
+    - left: add a cron task, or drop this if key expiry is enough
   - queued metadata and MIME/hash processing
-  - sidecar metadata file checks
-- add cache control configuration for `sendResponse`
+    - partial: the nightly sync retries files with a pending hash
+    - left: a real queue so new files do not wait for the next sync
 - allow videos to be converted into gif format via `?gif=true` query param on `/files` endpoint
+  - partial: `?gif=true` works for images only
+  - left: video to gif through ffmpeg
 - regression tests and tests in general
 
 - public folder can be its own docker volume/folder
@@ -48,13 +52,9 @@
   - implement token expiration, scopes, and revocation
   - add `bearerAuth` to the OpenAPI security schemes while retaining `cookieAuth`
 
-- pm2:
-  - keep as deployment tooling, not an application dependency
-  - maintain and verify `ecosystem.config.js`
-
 - HTML sanitization:
-  - audit untrusted HTML rendering and insertion points
-  - retain EJS escaping and DOM `textContent` where possible
+  - partial: frontend `innerHTML` values are escaped and converted word documents are sandboxed with CSP
+  - left: `/api/files` serves `.html` and `.svg` files inline with no CSP, so their scripts can run on the site
   - evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
 
 - use `ipaddr.js` for IPv4/IPv6 parsing, normalization, CIDR handling, and RFC 5952 formatting
@@ -83,7 +83,3 @@
   - evaluate `@vercel/ncc` or Rolldown for backend bundling
   - test native addon compatibility and external asset handling
   - determine the minimum supported Node.js version for distribution
-
-- finish MIME handling throughout the file-serving pipeline:
-  - use detected MIME types instead of extension-only fallbacks
-  - preserve `X-Content-Type-Options: nosniff`
