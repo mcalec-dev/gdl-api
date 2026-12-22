@@ -1,4 +1,5 @@
 const PUBLIC_PAGES = ['/', '/docs/', '/login/', '/register/']
+const NON_PUBLIC_PAGES = ['/api/', '/files/', '/admin/', '/dashboard/']
 
 /** @param {string} value */
 function escapeXml(value) {
@@ -41,8 +42,18 @@ function buildSitemap(origin, pages = PUBLIC_PAGES) {
  * @param {string} origin
  * @returns {string}
  */
-function buildRobots(origin) {
-  return `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
+function buildRobots(
+  origin,
+  allowed = PUBLIC_PAGES,
+  disallow = NON_PUBLIC_PAGES
+) {
+  allowed.map((page) => `Allow: ${page}`).join('\n')
+  disallow.map((page) => `Disallow: ${page}`).join('\n')
+  return (
+    `User-agent: *\nAllow: ${allowed}\n` +
+    `User-agent: *\nDisallow: ${disallow}\n` +
+    `\nSitemap: ${origin}/sitemap.xml\n`
+  )
 }
 
 module.exports = { PUBLIC_PAGES, buildSitemap, buildRobots, siteOrigin }
