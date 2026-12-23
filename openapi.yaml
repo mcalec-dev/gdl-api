@@ -200,6 +200,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -272,6 +274,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -1052,6 +1056,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -1443,6 +1449,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -1563,6 +1571,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -1721,6 +1731,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -1784,6 +1796,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -2148,6 +2162,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
@@ -2947,6 +2963,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Error creating announcement
           content:
@@ -3001,6 +3019,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Error updating announcement
           content:
@@ -3196,6 +3216,12 @@ components:
       headers:
         WWW-Authenticate:
           $ref: '#/components/headers/WWWAuthenticate'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnsupportedMediaType:
+      description: Request body is not JSON
       content:
         application/problem+json:
           schema:
