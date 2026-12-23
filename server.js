@@ -14,7 +14,6 @@ const {
   RATE_LIMIT_WINDOW,
   RATE_LIMIT_MAX,
 } = /** @type {any} */ (require('./config'))
-const { setReqVars } = require('./utils/requestUtils')
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
 const app = express()
 const packageMetadata = require('./package.json')
@@ -37,7 +36,6 @@ const morganBody =
     /** @type {unknown} */ (require('morgan-body'))
   )
 const { rateLimit } = require('express-rate-limit')
-const UserAgent = require('express-useragent').default
 const lusca = require('lusca')
 const cors = require('cors')
 const favicon = require('serve-favicon')
@@ -49,7 +47,6 @@ const {
   getViteConfig,
   getViteStylesheet,
 } = require('./utils/vite')
-const BodyParser = require('body-parser')
 const { MulterError } = require('multer')
 
 const HSTS_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
@@ -242,15 +239,14 @@ async function renderApp() {
 
 async function initApp() {
   app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
-  app.use(setReqVars)
   app.use(
     cors({
       origin: allowedCorsOrigins(),
       maxAge: 86400,
     })
   )
-  app.use(BodyParser.urlencoded({ extended: true }))
-  app.use(BodyParser.json())
+  app.use(express.urlencoded({ extended: true }))
+  app.use(express.json())
   app.use(
     rateLimit({
       windowMs: RATE_LIMIT_WINDOW,
@@ -280,7 +276,6 @@ async function initApp() {
       immediateReqLog: true,
     })
   }
-  app.use(UserAgent.express())
   app.use(
     session({
       secret: SESSION_SECRET,
@@ -326,11 +321,6 @@ async function initApp() {
   app.use(enforceActiveSession)
   app.set('view engine', 'ejs')
   app.set('views', path.join(__dirname, 'views'))
-  app.use(
-    express.json({
-      type: 'application/json',
-    })
-  )
   app.use(
     `${BASE_PATH}`,
     express.static('public', {

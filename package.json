@@ -33,7 +33,6 @@
   "dependencies": {
     "@intrnl/xxhash64": "^0.1.2",
     "bcrypt": "^6",
-    "body-parser": "^2",
     "bytes": "^3",
     "chalk": "^4",
     "connect-mongo": "^6",
@@ -47,7 +46,6 @@
     "express-openapi-validator": "^5",
     "express-rate-limit": "^8",
     "express-session": "^1",
-    "express-useragent": "^2",
     "ffmpeg-static": "^5",
     "ffprobe-static": "^3",
     "figlet": "^1",

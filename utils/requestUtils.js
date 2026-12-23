@@ -7,17 +7,10 @@ function getRequestIp(req) {
   // an IPv4 address can arrive in several IPv6 forms, store one
   return ipaddr.isValid(ip) ? ipaddr.process(ip).toString() : ip
 }
-/**
- * @param {import('express').Request} req
- * @returns {string}
- */
+/** @param {import('express').Request} req */
 function getRequestUserAgent(req) {
-  const useragent = /** @type {any} */ (req).useragent
-  if (typeof useragent === 'string') return useragent
-  if (useragent && typeof useragent.source === 'string') {
-    return useragent.source
-  }
-  return req?.useragent?.source || ''
+  // sessions need a value, not every client sends the header
+  return req.get('user-agent')?.trim() || 'unknown'
 }
 /**
  * @param {import('express').Request} req
@@ -28,21 +21,8 @@ function requestLogger(req) {
   const useragent = getRequestUserAgent(req)
   log.info('Incoming request', { ip, url, useragent })
 }
-/**
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
- */
-function setReqVars(req, res, next) {
-  const reqAny = /** @type {any} */ (req)
-  const ip = getRequestIp(req)
-  reqAny.ip = ip
-  reqAny.useragent = getRequestUserAgent(req)
-  next()
-}
 module.exports = {
   getRequestIp,
   getRequestUserAgent,
   requestLogger,
-  setReqVars,
 }
