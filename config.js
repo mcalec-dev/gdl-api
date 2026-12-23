@@ -55,9 +55,11 @@ function parseBytes(value) {
 /** @param {string} value */
 function parseFolder(value) {
   const folder = path.resolve(value)
-  return fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()
-    ? folder
-    : undefined
+  try {
+    return fs.statSync(folder).isDirectory() ? folder : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const JSON_ARRAY = 'must be a JSON array of strings'
@@ -101,7 +103,10 @@ const schema = z.object({
   HOST: trimmed.optional(),
   BIND: text.default('0.0.0.0'),
   BASE_PATH: basePath.prefault('/'),
-  BASE_DIR: converted(parseFolder, 'must be an existing folder'),
+  BASE_DIR: converted(
+    parseFolder,
+    'must be an existing folder the server can open'
+  ),
   DISALLOWED_DIRS: stringArray.default([
     'config/',
     'functions/',
