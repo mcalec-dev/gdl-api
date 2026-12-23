@@ -5,8 +5,13 @@ const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
-const { BASE_DIR, PAGINATION_LIMIT, TRANSCODE_VIDEO, TRANSCODE_AUDIO } =
-  /** @type {any} */ (require('../../config'))
+const {
+  BASE_DIR,
+  MAX_SCALE,
+  PAGINATION_LIMIT,
+  TRANSCODE_VIDEO,
+  TRANSCODE_AUDIO,
+} = /** @type {any} */ (require('../../config'))
 const {
   isExcluded,
   sortContents,
@@ -406,6 +411,10 @@ router.get(
             log.debug('Invalid scale parameter provided:', scaleParam)
             return sendResponse(res, 400, 'Invalid scale parameter')
           }
+          if (Number.isFinite(MAX_SCALE) && scale > MAX_SCALE) {
+            log.debug('Scale is above MAX_SCALE:', scale)
+            return sendResponse(res, 400, `Scale cannot be above ${MAX_SCALE}`)
+          }
           const rawParam = req.query.raw === 'true' || req.query.raw === ''
           if (rawParam && (scale || kernel || shouldConvertToGif)) {
             log.debug(
@@ -516,7 +525,10 @@ router.get(
               return await sendStoredFile(res, realPath)
             }
           }
-        } catch (error) {
+        } catch (/** @type {any} */ error) {
+          if (error?.status === 400) {
+            return sendResponse(res, 400, error.message)
+          }
           log.error(error)
           return sendResponse(res, 500)
         }

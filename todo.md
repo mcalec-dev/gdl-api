@@ -106,7 +106,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 - files two or more folders below the author skip the openapi checks:
   - partial: the route checks `scale` and `kernel` itself
   - left: the other query params are still unchecked there
-- `scale` above `MAX_SCALE` or small enough for a 0px image returns 500 and should be 400, and gifs ignore `MAX_SCALE`
 - links use the internal host when a proxy sends `X-Forwarded-Host`
 - cached listing pages keep the urls of the first host that asked
 - failed oauth logins redirect to `/` and ignore `BASE_PATH`

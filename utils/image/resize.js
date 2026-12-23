@@ -28,6 +28,26 @@ function normalizeResizeOptions(options) {
   }
 }
 
+/**
+ * Throws a 400 error when the image would be scaled down to nothing.
+ *
+ * @param {number} width
+ * @param {number} height
+ * @param {number} scale
+ */
+function getScaledSize(width, height, scale) {
+  const scaled = {
+    width: Math.round(width * (scale / 100)),
+    height: Math.round(height * (scale / 100)),
+  }
+  if (scaled.width < 1 || scaled.height < 1) {
+    throw Object.assign(new Error('Scale is too small for this image'), {
+      status: 400,
+    })
+  }
+  return scaled
+}
+
 /** @param {keyof import('sharp').KernelEnum | undefined} kernel @param {number | undefined} scale @param {string} imagePath */
 function resolveKernel(kernel, scale, imagePath) {
   if (kernel && !validKernels.includes(kernel)) {
@@ -136,11 +156,8 @@ async function resizeImage(imagePath, input) {
     return null
   }
   if (scale) {
-    width = Math.round(metadata.width * (scale / 100))
-    height = Math.round(metadata.height * (scale / 100))
     resizeOptions = {
-      width,
-      height,
+      ...getScaledSize(metadata.width, metadata.height, scale),
       kernel: kernel || (scale > 100 ? 'lanczos3' : 'mitchell'),
     }
   } else {
@@ -168,5 +185,6 @@ async function resizeImage(imagePath, input) {
 
 module.exports = {
   resizeImage,
+  getScaledSize,
   validKernels,
 }
