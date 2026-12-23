@@ -30,16 +30,18 @@ router.get(
       return sendResponse.error(res, 400, 'Search query cannot be empty')
     }
     try {
+      const { protocol, host } = req
       const simplifiedResults = await cache.wrap(
-        `search:${q}:${type}`,
+        // results contain full urls, so each origin needs its own entry
+        `search:${protocol}://${host}:${q}:${type}`,
         30,
         () =>
           searchDatabase({
             q,
             type,
             basePath: BASE_PATH,
-            protocol: req.protocol,
-            hostname: req.hostname,
+            protocol,
+            host,
           })
       )
       log.info('Found %s entries (DB)', simplifiedResults.length)

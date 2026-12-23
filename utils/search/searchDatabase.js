@@ -4,8 +4,8 @@ const { buildQueries } = require('./queryBuilder')
 const { scoreResult } = require('./scoring')
 const { fetchResults } = require('./repository.js')
 
-/** @param {{ q: string, type: string, basePath: string, protocol: string, hostname: string }} params */
-async function searchDatabase({ q, type, basePath, protocol, hostname }) {
+/** @param {{ q: string, type: string, basePath: string, protocol: string, host: string }} params */
+async function searchDatabase({ q, type, basePath, protocol, host }) {
   const maxSearchResults = config.MAX_SEARCH_RESULTS
   if (typeof maxSearchResults !== 'number') {
     throw new TypeError('MAX_SEARCH_RESULTS must be a number')
@@ -30,7 +30,7 @@ async function searchDatabase({ q, type, basePath, protocol, hostname }) {
       .map(encodeURIComponent)
       .join('/')
     const fullPath = `${basePath}/api/files/${encodedPath}`.replace(/\/+/g, '/')
-    const url = protocol + '://' + hostname + fullPath
+    const url = protocol + '://' + host + fullPath
     const relevancy = scoreResult(result, queryStr, resultType, type)
     if (relevancy < 1) continue
     simplifiedResults.push({

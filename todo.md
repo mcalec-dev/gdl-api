@@ -98,8 +98,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 - files two or more folders below the author skip the openapi checks:
   - partial: the route checks `scale` and `kernel` itself
   - left: the other query params are still unchecked there
-- search (from reading):
-  - result urls drop the port
 - uploads (from reading):
   - nothing reads files back out of GridFS
 
