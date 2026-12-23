@@ -103,7 +103,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
   - result urls drop the port
 - uploads (from reading):
   - nothing reads files back out of GridFS
-  - if GridFS is not ready the upload logs an error but still returns 200
 
 ### safe to delete
 

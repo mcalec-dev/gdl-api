@@ -63,6 +63,7 @@ async function uploadFile(fileBuffer, filename, options = {}) {
     })
   } catch (error) {
     log.error('uploadFile error:', error)
+    throw error
   }
 }
 /** @param {string | import('mongodb').ObjectId} fileId @returns {import('stream').Readable} */
