@@ -2,10 +2,8 @@ const log = require('../logHandler')
 const { getMimeType } = require('../file/mimeAndHash')
 const { spawnFfmpeg } = require('../ffmpeg/ffmpeg')
 const { ffmpegDiagnostics: diag } = require('../ffmpeg/diagnostics')
-/**
- * @typedef {'audio' | 'video' | 'video_audio'} TranscodeMode
- * @typedef {{mode: 'audio', audioCodec: string, container: string, muxer: string, extension: string} | {mode: 'video', videoCodec: string, container: string, muxer: string, extension: string} | {mode: 'video_audio', videoCodec: string, audioCodec: string, container: string, muxer: string, extension: string}} TranscodeOptions
- */
+
+/** @import { TranscodeOptions, TranscodeStream } from './types' */
 
 /**
  * Maps the public codec identifiers used by API clients to the encoder names that
@@ -359,9 +357,6 @@ function shouldConvertAudio(convertParam, isVideoFile, isAudioFile) {
     options && (options.mode === 'audio' || options.mode === 'video_audio')
   )
 }
-/**
- * @typedef {{stream: NodeJS.ReadableStream, process: import('child_process').ChildProcessWithoutNullStreams}} TranscodeStream
- */
 /**
  * @param {string} inputPath
  * @param {string} videoCodec

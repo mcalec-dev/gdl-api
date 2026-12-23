@@ -2,10 +2,7 @@ const { STATUS_CODES } = require('http')
 const log = require('./logHandler')
 const { POLICIES, setCachePolicy } = require('./cacheControl')
 
-/**
- * @typedef {object} ResponseOptions
- * @property {import('./cacheControl').CachePolicy} [cache]
- */
+/** @import { ResponseOptions } from './types' */
 
 /**
  * @param {import('express').Response} res

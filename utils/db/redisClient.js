@@ -1,12 +1,12 @@
 const { createClient } = require('redis')
 const log = require('../logHandler')
 
+/** @import { RedisClient } from '../types' */
+
 /** @type {RedisClient | null} */
 let redisClient = null
 /** @type {Promise<RedisClient | null> | null} */
 let connectPromise = null
-
-/** @typedef {import('redis').RedisClientType} RedisClient */
 
 /** @param {string | null | undefined} redisUrl */
 async function ensureRedisClient(redisUrl) {

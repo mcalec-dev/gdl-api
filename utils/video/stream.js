@@ -8,7 +8,7 @@ const { convertVideo, convertAudio, getMimeType } = require('./convert')
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  * @param {string} filePath
- * @param {import('./convert').TranscodeOptions} options
+ * @param {import('./types').TranscodeOptions} options
  */
 function streamTranscodedMedia(req, res, filePath, options) {
   const mimeType = getMimeType(options.container) || 'application/octet-stream'

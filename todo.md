@@ -67,12 +67,6 @@
 
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
-- move types into `.d.ts` files to prepare for typescript (next):
-  - partial: `utils/index.d.ts` holds the express request and session types
-  - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and compare its exports with `typeGuards.js` because typescript does not
-  - move typedefs out of `config.js`, the endpoints (`auth/provider.js`, `user/color.js`, `user/dashboard.js`), and the helpers in `utils/`
-  - merge duplicates: `AuthenticatedUser` (3 versions), `UserColorObject` (2), and `ResizeInput` (2 different shapes)
-
 - date and time handling:
   - retain native `Date` and `ms` for existing functionality
   - evaluate `luxon`/`date-fns`/`moment` if timezone-aware parsing, conversion, or formatting becomes necessary

@@ -1,6 +1,8 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
+/** @import { ViteManifest } from './types' */
+
 const VITE_DEV_SERVER = process.env.VITE_DEV_SERVER === 'true'
 const VITE_ORIGIN = process.env.VITE_ORIGIN || 'http://127.0.0.1:5173'
 const MANIFEST_PATH = path.resolve(
@@ -12,19 +14,6 @@ const MANIFEST_PATH = path.resolve(
   'manifest.json'
 )
 const STYLESHEET_KEY = 'public/css/main.css'
-
-/**
- * @typedef {Object} ViteManifestEntry
- * @property {string} file
- * @property {boolean} [isEntry]
- * @property {string} [src]
- * @property {string[]} [imports]
- * @property {string[]} [dynamicImports]
- * @property {string[]} [css]
- * @property {string[]} [assets]
- */
-
-/** @typedef {Record<string, ViteManifestEntry>} ViteManifest */
 
 /** @type {Promise<ViteManifest> | null} */
 let manifestPromise = null

@@ -2,9 +2,9 @@ const sharp = require('sharp')
 const log = require('../logHandler')
 const { getScaledSize } = require('./resize')
 
-/** @typedef {{ q?: number, w?: number, h?: number, x?: number, k?: keyof import('sharp').KernelEnum }} ResizeInput */
+/** @import { ConvertInput } from './types' */
 
-/** @param {string} imagePath @param {string} format @param {ResizeInput} [options={}] */
+/** @param {string} imagePath @param {string} format @param {ConvertInput} [options={}] */
 async function convertImage(imagePath, format, { q, w, h, x, k } = {}) {
   let transformer
   try {

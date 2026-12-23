@@ -5,7 +5,8 @@ const { getSafeMtime, applyQuality } = require('./metadata')
 const { buildExifPayload } = require('./exif')
 const { VALID_KERNELS } = require('../file/typeGuards')
 
-/** @typedef {{ width?: number, height?: number, scale?: number, kernel?: keyof import('sharp').KernelEnum, quality?: number }} ResizeInput */
+/** @import { Kernel } from '../file/types' */
+/** @import { ResizeInput } from './types' */
 
 /** @param {ResizeInput} options */
 function normalizeResizeOptions(options) {
@@ -39,7 +40,7 @@ function getScaledSize(width, height, scale) {
   return scaled
 }
 
-/** @param {keyof import('sharp').KernelEnum | undefined} kernel @param {number | undefined} scale @param {string} imagePath */
+/** @param {Kernel | undefined} kernel @param {number | undefined} scale @param {string} imagePath */
 function resolveKernel(kernel, scale, imagePath) {
   if (kernel && !VALID_KERNELS.includes(kernel)) {
     log.warn(

@@ -446,7 +446,7 @@ router.get(
             await maybeUpsertAccessed(realPath)
             return await sendStoredFile(res, realPath)
           }
-          /** @type {import('../../utils/image/resize').ResizeInput} */
+          /** @type {import('../../utils/image/types').ResizeInput} */
           let resizeOptions = {}
           if (shouldConvertToGif) {
             log.debug('Converting image to gif')

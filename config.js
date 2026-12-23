@@ -4,17 +4,9 @@ const dotenv = require('dotenv')
 const path = require('path')
 const fs = require('fs')
 
+/** @import { ExpectedType, SchemaEntry } from './utils/types' */
+
 dotenv.config({ quiet: true })
-
-/** @typedef {'array' | 'number' | 'boolean' | 'string' | 'object'} ExpectedType */
-
-/**
- * @typedef {{
- *   env: string,
- *   parse: (value: string | undefined) => unknown,
- *   type: ExpectedType | ExpectedType[]
- * }} SchemaEntry
- */
 
 /**
  * @param {unknown} value

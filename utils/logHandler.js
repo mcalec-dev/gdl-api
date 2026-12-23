@@ -1,6 +1,8 @@
 const chalk = require('chalk')
 const util = require('util')
-/** @typedef {'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL'} LogLevel */
+
+/** @import { LogLevel } from './types' */
+
 const LOG_LEVELS = {
   DEBUG: 0,
   INFO: 1,
