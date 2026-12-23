@@ -19,7 +19,7 @@ async function searchDatabase({ q, type, basePath, protocol, hostname }) {
   )
   let simplifiedResults = []
   for (const result of dbResults) {
-    const resultType = result.collection ? 'file' : 'directory'
+    const resultType = result.entryType
     const relativePath = result.paths?.relative || ''
     const pathParts = relativePath.split('/')
     const collection = result.collection || pathParts[0] || ''

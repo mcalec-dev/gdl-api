@@ -99,7 +99,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
   - partial: the route checks `scale` and `kernel` itself
   - left: the other query params are still unchecked there
 - search (from reading):
-  - directories are labelled `file` because the label depends on `collection`, which directories also have
   - result urls drop the port
 - uploads (from reading):
   - nothing reads files back out of GridFS
