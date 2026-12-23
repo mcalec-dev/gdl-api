@@ -55,6 +55,7 @@ const { resizeImage } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
+const { getRequestOrigin } = require('../../utils/urlUtils')
 const { checkETag } = require('../../utils/etag')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
 const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
@@ -95,7 +96,8 @@ router.get(
           limit,
           sortBy,
           direction,
-          shouldFetchMetadata
+          shouldFetchMetadata,
+          await getRequestOrigin(req)
         )
         if (cached) {
           log.debug('Returning cached pagination result for root directory')
@@ -132,6 +134,7 @@ router.get(
             sortBy,
             direction,
             shouldFetchMetadata,
+            await getRequestOrigin(req),
             items,
             totalCount
           )
@@ -269,7 +272,8 @@ router.get(
           limit,
           sortBy,
           direction,
-          shouldFetchMetadata
+          shouldFetchMetadata,
+          await getRequestOrigin(req)
         )
         if (cached) {
           log.debug(
@@ -304,6 +308,7 @@ router.get(
             sortBy,
             direction,
             shouldFetchMetadata,
+            await getRequestOrigin(req),
             items,
             totalCount
           )

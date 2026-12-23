@@ -11,6 +11,7 @@ const { REDIS_URL } = /** @type {any} */ (require('../../config'))
  * @param {string} sortBy
  * @param {string} direction
  * @param {boolean} includeMetadata
+ * @param {string} origin
  */
 function getPaginationCacheKey(
   dirPath,
@@ -18,12 +19,14 @@ function getPaginationCacheKey(
   limit,
   sortBy,
   direction,
-  includeMetadata
+  includeMetadata,
+  origin
 ) {
   const normalized = toForwardSlash(String(dirPath || '')).replace(/\/+$/, '')
   const keyDir = normalized || '/'
   const metaFlag = includeMetadata ? '1' : '0'
-  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}`
+  // entries contain full urls, so each origin needs its own page
+  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}:${origin}`
 }
 
 /**
@@ -33,6 +36,7 @@ function getPaginationCacheKey(
  * @param {string} sortBy
  * @param {string} direction
  * @param {boolean} includeMetadata
+ * @param {string} origin
  */
 async function getCachedPaginationResult(
   dirPath,
@@ -40,7 +44,8 @@ async function getCachedPaginationResult(
   limit,
   sortBy,
   direction,
-  includeMetadata
+  includeMetadata,
+  origin
 ) {
   try {
     const key = getPaginationCacheKey(
@@ -49,7 +54,8 @@ async function getCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata
+      includeMetadata,
+      origin
     )
     const cached = await cacheGetManyJson([key])
     const result = cached[key]
@@ -71,6 +77,7 @@ async function getCachedPaginationResult(
  * @param {string} sortBy
  * @param {string} direction
  * @param {boolean} includeMetadata
+ * @param {string} origin
  * @param {any[]} items
  * @param {number} totalCount
  */
@@ -81,6 +88,7 @@ async function setCachedPaginationResult(
   sortBy,
   direction,
   includeMetadata,
+  origin,
   items,
   totalCount
 ) {
@@ -91,7 +99,8 @@ async function setCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata
+      includeMetadata,
+      origin
     )
     const cacheEntries = {
       [key]: {
