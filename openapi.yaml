@@ -863,6 +863,19 @@ paths:
       responses:
         '200':
           description: Directory listing or requested file content
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
