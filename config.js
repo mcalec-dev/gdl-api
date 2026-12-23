@@ -108,6 +108,18 @@ function parseMsEnv(value, envName) {
 }
 
 /**
+ * Plain numbers are already seconds, durations like "5m" are converted.
+ *
+ * @param {unknown} value
+ * @param {string} envName
+ * @returns {number}
+ */
+function parseSecondsEnv(value, envName) {
+  const parsed = parseMsEnv(value, envName)
+  return Number.isFinite(Number(value)) ? parsed : Math.ceil(parsed / 1000)
+}
+
+/**
  * @param {unknown} value
  * @returns {string | undefined}
  */
@@ -280,7 +292,7 @@ const schema = {
   },
   REDIS_CACHE_TTL_SECONDS: {
     env: 'REDIS_CACHE_TTL_SECONDS',
-    parse: (v) => parseMsEnv(v, 'REDIS_CACHE_TTL_SECONDS'),
+    parse: (v) => parseSecondsEnv(v, 'REDIS_CACHE_TTL_SECONDS'),
     type: 'number',
   },
   REDIS_CACHE_PATCH_FLAG: {
