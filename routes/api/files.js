@@ -1,6 +1,7 @@
 const router = require('express').Router()
 const path = require('path')
 const contentDisposition = require('content-disposition')
+const pMap = require('p-map').default
 const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
@@ -17,7 +18,6 @@ const {
   sortContents,
   parseSortQuery,
   formatListingEntry,
-  mapWithConcurrency,
 } = require('../../utils/file/listing.js')
 const {
   isDocFile,
@@ -153,7 +153,7 @@ router.get(
           useCache: cacheMode.useCache,
         })
       }
-      const results = await mapWithConcurrency(
+      const results = await pMap(
         entries,
         (entry) =>
           formatListingEntry(
@@ -164,7 +164,7 @@ router.get(
             false,
             metadataMap
           ),
-        8
+        { concurrency: 8 }
       )
       const filteredResults = results.filter(Boolean)
       const sortedFiltered = sortContents(filteredResults, sortBy, direction)
@@ -327,7 +327,7 @@ router.get(
           useCache: cacheMode.useCache,
         })
       }
-      const formattedContents = await mapWithConcurrency(
+      const formattedContents = await pMap(
         entries,
         (entry) =>
           formatListingEntry(
@@ -338,7 +338,7 @@ router.get(
             true,
             metadataMap
           ),
-        8
+        { concurrency: 8 }
       )
       const validContents = formattedContents.filter(Boolean)
       const sorted = sortContents(validContents, sortBy, direction)

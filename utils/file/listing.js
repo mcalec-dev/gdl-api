@@ -164,28 +164,6 @@ function parseSortQuery(query) {
 }
 
 /**
- * @template T, R
- * @param {T[]} items
- * @param {(item: T, index: number) => Promise<R>} mapper
- * @param {number} [concurrency]
- * @returns {Promise<R[]>}
- */
-async function mapWithConcurrency(items, mapper, concurrency = 8) {
-  const results = new Array(items.length)
-  let nextIndex = 0
-  const workerCount = Math.min(items.length, Math.max(1, concurrency))
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (nextIndex < items.length) {
-        const index = nextIndex++
-        results[index] = await mapper(items[index], index)
-      }
-    })
-  )
-  return results
-}
-
-/**
  * @param {import('fs').Dirent} entry
  * @param {string} baseDir
  * @param {string} normalizedDir
@@ -432,7 +410,6 @@ module.exports = {
   sortContents,
   compareContents,
   parseSortQuery,
-  mapWithConcurrency,
   getListingEntryDetails,
   formatListingEntry,
   getDirectoryPageCandidates,

@@ -65,6 +65,7 @@
     "node-cron": "^4",
     "normalize-path": "^3",
     "normalize-url": "^9",
+    "p-map": "^7",
     "passport": "^0.7.0",
     "passport-discord-auth": "^1",
     "passport-github2": "^0.1.12",

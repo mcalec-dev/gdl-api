@@ -1,8 +1,5 @@
-const {
-  formatListingEntry,
-  getDirectoryPageCandidates,
-  mapWithConcurrency,
-} = require('./listing')
+const pMap = require('p-map').default
+const { formatListingEntry, getDirectoryPageCandidates } = require('./listing')
 const { batchFetchFileMetadata } = require('./metadataCache')
 
 /**
@@ -97,7 +94,7 @@ async function getPaginatedDirectoryContents(
     filePaths.length > 0
       ? await batchFetchFileMetadata(filePaths, { useCache })
       : {}
-  const formatted = await mapWithConcurrency(
+  const formatted = await pMap(
     candidates,
     (candidate) =>
       formatListingEntry(
@@ -109,7 +106,7 @@ async function getPaginatedDirectoryContents(
         metadataMap,
         candidate.details
       ),
-    8
+    { concurrency: 8 }
   )
   return {
     items: formatted.filter((item) => item !== null),
