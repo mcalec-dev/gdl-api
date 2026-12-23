@@ -42,13 +42,37 @@ async function resolveHost(req) {
 
 /** @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req */
 async function getRequestOrigin(req) {
-  const host = await resolveHost(req)
-  return `${getProtocol(req)}://${host}`
+  const protocol = getProtocol(req)
+  let url
+  try {
+    url = new URL(`${protocol}://${await resolveHost(req)}`)
+  } catch {
+    // the host header comes from the client and can be invalid
+    url = new URL(`${protocol}://${await config.HOST}`)
+  }
+  return `${url.protocol}//${url.host}`
+}
+
+/**
+ * Leading slashes are collapsed so a path like `//example.com` cannot replace the host.
+ *
+ * @param {string} origin
+ * @param {unknown} path absolute path that already includes the base path
+ */
+function buildUrl(origin, path) {
+  return new URL(`/${String(path ?? '').replace(/^[\\/]+/, '')}`, origin).href
 }
 
 /** @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req @param {string} suffix */
 async function buildReqUrl(req, suffix = '') {
   return `${await getRequestOrigin(req)}${getBasePath()}${suffix}`
+}
+
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string }} req */
+async function createApiUrl(req) {
+  const origin = await getRequestOrigin(req)
+  return (/** @type {string} */ path) =>
+    buildUrl(origin, `${getBasePath()}/api${path}`)
 }
 
 /** @param {string} url */
@@ -157,6 +181,8 @@ module.exports = {
   decodeUrlPath,
   constructUrl,
   constructApiUrl,
+  buildUrl,
+  createApiUrl,
   getApiUrl,
   getHostUrl,
   getRequestOrigin,

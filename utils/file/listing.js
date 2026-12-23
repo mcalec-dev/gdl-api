@@ -10,7 +10,7 @@ const {
   buildPaths,
   deriveCollectionAuthor,
 } = require('../pathUtils')
-const { getRequestOrigin } = require('../urlUtils')
+const { buildUrl, getRequestOrigin } = require('../urlUtils')
 const {
   DISALLOWED_DIRS,
   DISALLOWED_FILES,
@@ -265,7 +265,7 @@ async function formatListingEntry(
     )
     const fullPath =
       paths.remote || safeApiPath(`${BASE_PATH}/api/files`, relativePath)
-    const url = (await getRequestOrigin(req)) + fullPath
+    const url = buildUrl(await getRequestOrigin(req), fullPath)
     let fileUuid = null
     let fileHash = null
     let fileSidecar = null

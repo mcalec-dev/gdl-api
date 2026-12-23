@@ -6,7 +6,7 @@ const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
   require('../../../config')
 )
 const sendResponse = require('../../../utils/resUtils')
-const { getHostUrl } = require('../../../utils/urlUtils')
+const { createApiUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 const {
   createOAuthState,
@@ -37,13 +37,13 @@ function isAllowedProvider(provider) {
 }
 
 router.get('/', cacheControl('publicStatic'), async (req, res) => {
-  const baseURL = (await getHostUrl(req)) + '/api'
+  const apiUrl = await createApiUrl(req)
   return sendResponse(res, 200).json({
     urls: {
-      callback: baseURL + '/auth/provider/callback/:provider',
-      login: baseURL + '/auth/provider/login/:provider',
-      link: baseURL + '/auth/provider/link/:provider',
-      unlink: baseURL + '/auth/provider/unlink/:provider',
+      callback: apiUrl('/auth/provider/callback/:provider'),
+      login: apiUrl('/auth/provider/login/:provider'),
+      link: apiUrl('/auth/provider/link/:provider'),
+      unlink: apiUrl('/auth/provider/unlink/:provider'),
     },
   })
 })

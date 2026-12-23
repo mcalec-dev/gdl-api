@@ -1,6 +1,6 @@
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
-const { getHostUrl } = require('../../../utils/urlUtils')
+const { createApiUrl } = require('../../../utils/urlUtils')
 const sendResponse = require('../../../utils/resUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 const { serializePublicUser } = require('../../../utils/authUtils')
@@ -19,14 +19,14 @@ try {
 }
 
 router.get('/', cacheControl('privateVeryShort'), async (req, res) => {
-  const baseURL = (await getHostUrl(req)) + '/api'
+  const apiUrl = await createApiUrl(req)
   return sendResponse(res, 200).json({
     user: req.user ? serializePublicUser(req.user) : null,
     urls: {
-      announcements: baseURL + '/user/announcements',
-      dashboard: baseURL + '/user/dashboard',
-      color: baseURL + '/user/color',
-      session: baseURL + '/user/session',
+      announcements: apiUrl('/user/announcements'),
+      dashboard: apiUrl('/user/dashboard'),
+      color: apiUrl('/user/color'),
+      session: apiUrl('/user/session'),
     },
   })
 })

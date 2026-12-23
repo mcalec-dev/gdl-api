@@ -1,6 +1,6 @@
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
-const { getHostUrl } = require('../../../utils/urlUtils')
+const { createApiUrl } = require('../../../utils/urlUtils')
 const sendResponse = require('../../../utils/resUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 
@@ -20,14 +20,14 @@ try {
 }
 
 router.get('/', cacheControl('publicStatic'), async (req, res) => {
-  const baseURL = (await getHostUrl(req)) + '/api'
+  const apiUrl = await createApiUrl(req)
   return sendResponse(res, 200).json({
     urls: {
-      check: baseURL + '/auth/check',
-      login: baseURL + '/auth/login',
-      logout: baseURL + '/auth/logout',
-      provider: baseURL + '/auth/provider',
-      register: baseURL + '/auth/register',
+      check: apiUrl('/auth/check'),
+      login: apiUrl('/auth/login'),
+      logout: apiUrl('/auth/logout'),
+      provider: apiUrl('/auth/provider'),
+      register: apiUrl('/auth/register'),
     },
   })
 })

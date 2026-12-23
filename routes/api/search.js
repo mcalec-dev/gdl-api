@@ -2,6 +2,7 @@ const router = require('express').Router()
 const config = require('../../config')
 const log = require('../../utils/logHandler')
 const { searchDatabase } = require('../../utils/search/searchDatabase')
+const { getRequestOrigin } = require('../../utils/urlUtils')
 const { requireRole } = require('../../utils/authUtils')
 const sendResponse = require('../../utils/resUtils')
 const cache = require('../../utils/cache')
@@ -30,18 +31,17 @@ router.get(
       return sendResponse.error(res, 400, 'Search query cannot be empty')
     }
     try {
-      const { protocol, host } = req
+      const origin = await getRequestOrigin(req)
       const simplifiedResults = await cache.wrap(
         // results contain full urls, so each origin needs its own entry
-        `search:${protocol}://${host}:${q}:${type}`,
+        `search:${origin}:${q}:${type}`,
         30,
         () =>
           searchDatabase({
             q,
             type,
             basePath: BASE_PATH,
-            protocol,
-            host,
+            origin,
           })
       )
       log.info('Found %s entries (DB)', simplifiedResults.length)
