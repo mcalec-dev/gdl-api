@@ -5,6 +5,7 @@ const log = require('../../utils/logHandler')
 const { createApiUrl } = require('../../utils/urlUtils')
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
+const { addMethodNotAllowed } = require('../../utils/methodNotAllowed')
 
 try {
   log.debug('Mounting admin route')
@@ -62,6 +63,8 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
     },
   })
 })
+
+addMethodNotAllowed(router)
 
 router.use((req, res) => {
   log.debug('API route not found:', req.originalUrl)

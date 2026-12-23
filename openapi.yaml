@@ -1,7 +1,10 @@
 openapi: 3.0.3
 info:
   title: gdl-api
-  description: gdl-api express server
+  description: |
+    gdl-api express server
+
+    Errors are sent as Problem Details (RFC 9457). A method that isn't listed for a path answers 405 with an `Allow` header.
   version: '0.9.0'
 servers:
   - url: https://gdl.mcalec.dev/api
