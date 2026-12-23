@@ -1,8 +1,12 @@
 const { STATUS_CODES } = require('http')
+const { NAME } = require('../config')
 const log = require('./logHandler')
 const { POLICIES, setCachePolicy } = require('./cacheControl')
 
 /** @import { ResponseOptions } from './types' */
+
+// headers only allow plain text, and quotes in the name have to be escaped
+const REALM = JSON.stringify(NAME.replace(/[^\x20-\x7e]/gu, '?'))
 
 /**
  * @param {import('express').Response} res
@@ -153,7 +157,7 @@ function sendError(res, status, message = null, options = {}) {
   }
   noStoreOnError(res, status)
   // required on every 401, browsers only show a popup for schemes like Basic
-  if (status === 401) res.set('WWW-Authenticate', 'Cookie realm="gdl-api"')
+  if (status === 401) res.set('WWW-Authenticate', `Cookie realm=${REALM}`)
   return res.status(status).type('application/problem+json').json(problem)
 }
 
