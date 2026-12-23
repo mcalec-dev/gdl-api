@@ -60,7 +60,7 @@ router.get(
     const oauthState = await consumeOAuthState(req, provider)
     if (!oauthState) {
       log.warn('Rejected OAuth callback for provider:', provider)
-      return res.redirect(302, '/')
+      return res.redirect(302, `${BASE_PATH}/`)
     }
     req.oauthState = oauthState
     passport.authenticate(
@@ -69,11 +69,11 @@ router.get(
       async (err, oauthUser) => {
         if (err) {
           log.error('OAuth error:', err)
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
         if (!oauthUser) {
           log.debug('No OAuth user returned')
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
         try {
           const currentUser = /** @type {AuthenticatedUser | undefined} */ (
@@ -88,7 +88,7 @@ router.get(
           req.login(oauthUser, (loginErr) => {
             if (loginErr) {
               log.error('Error logging in after OAuth:', loginErr)
-              return res.redirect(302, '/')
+              return res.redirect(302, `${BASE_PATH}/`)
             }
             const sessionUuid = req.oauthSessionUuid
             if (!sessionUuid || !req.session) {
@@ -107,7 +107,7 @@ router.get(
           })
         } catch (error) {
           log.error('Callback processing error:', error)
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
       }
     )(req, res, next)
