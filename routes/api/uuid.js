@@ -24,16 +24,15 @@ router.get(
     }
     try {
       const entry = await cache.wrap(`uuid:${uuid}:${type}`, 300, async () => {
-        const directoryEntry = await Directory.findOne({
-          uuid: { $eq: uuid },
-        }).lean()
-        const fileEntry = await File.findOne({ uuid: { $eq: uuid } }).lean()
-        if (type === 'file')
-          return fileEntry ? { kind: 'file', data: fileEntry } : null
-        if (type === 'directory')
-          return directoryEntry
-            ? { kind: 'directory', data: directoryEntry }
-            : null
+        const query = { uuid: { $eq: uuid } }
+        if (type === 'file') {
+          const file = await File.findOne(query).lean()
+          return file ? { kind: 'file', data: file } : null
+        }
+        if (type === 'directory') {
+          const directory = await Directory.findOne(query).lean()
+          return directory ? { kind: 'directory', data: directory } : null
+        }
         return null
       })
       if (type === 'file') {
