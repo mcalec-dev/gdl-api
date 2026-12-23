@@ -391,12 +391,11 @@ router.get(
             return sendResponse(res, 400, 'Invalid quality parameter')
           }
           const kernelParam = req.query.kernel
-          const kernel =
-            typeof kernelParam === 'string' && isValidKernel(kernelParam)
-              ? /** @type {keyof import('sharp').KernelEnum} */ (
-                  kernelParam.toLowerCase()
-                )
+          const kernelName =
+            typeof kernelParam === 'string'
+              ? kernelParam.toLowerCase()
               : undefined
+          const kernel = isValidKernel(kernelName) ? kernelName : undefined
           const scaleParam =
             typeof req.query.scale === 'number' ||
             typeof req.query.scale === 'string'
@@ -480,9 +479,7 @@ router.get(
           const mimeType =
             (await getFileMime(realPath)) || 'application/octet-stream'
           if (scale) resizeOptions.scale = scale
-          if (kernel)
-            resizeOptions.kernel =
-              /** @type {keyof import('sharp').KernelEnum} */ (kernel)
+          if (kernel) resizeOptions.kernel = kernel
           if (quality) resizeOptions.quality = quality
           if (!isNaN(scale) && scale > 0 && scale !== 100) {
             log.debug('Resizing image with scale:', scale)

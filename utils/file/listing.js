@@ -21,23 +21,13 @@ const {
 const { isSidecarFile } = require('./sidecar')
 const { isDisallowedExtension } = require('./typeGuards')
 const { getFileMime } = require('./mimeAndHash')
+
+/** @import { ListingCandidate } from './types' */
+
 const safeDisallowedDirs = Array.isArray(DISALLOWED_DIRS) ? DISALLOWED_DIRS : []
 const safeDisallowedFiles = Array.isArray(DISALLOWED_FILES)
   ? DISALLOWED_FILES
   : []
-
-/**
- * @typedef {{
- *   entry: import('fs').Dirent,
- *   details: {entryPath: string, relativePath: string, stats: import('fs').Stats},
- *   name: string,
- *   type: 'directory' | 'file',
- *   size: number | null,
- *   modified: Date,
- *   created: Date,
- *   order: number
- * }} ListingCandidate
- */
 
 /**
  * @param {boolean} isDirectory

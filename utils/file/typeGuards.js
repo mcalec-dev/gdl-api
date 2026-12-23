@@ -2,6 +2,9 @@ const path = require('path')
 const { DISALLOWED_EXTENSIONS } = /** @type {any} */ (require('../../config'))
 const { isSidecarFile } = require('./sidecar')
 
+/** @import { Kernel } from './types' */
+
+/** @type {readonly Kernel[]} */
 const VALID_KERNELS = [
   'nearest',
   'cubic',
@@ -46,11 +49,9 @@ function isValidQuality(quality) {
   return Number.isInteger(quality) && quality >= 1 && quality <= 100
 }
 
-/** @param {string} param */
+/** @param {unknown} param @returns {param is Kernel} */
 function isValidKernel(param) {
-  return (
-    typeof param === 'string' && VALID_KERNELS.includes(param.toLowerCase())
-  )
+  return VALID_KERNELS.some((kernel) => kernel === param)
 }
 
 /** @param {string} filename */
