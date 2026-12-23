@@ -25,15 +25,6 @@ export interface UserColorObject {
   enabled?: boolean | null
 }
 
-export type ExpectedType = 'array' | 'number' | 'boolean' | 'string' | 'object'
-
-/** One environment variable in the config schema. */
-export interface SchemaEntry {
-  env: string
-  parse: (value: string | undefined) => unknown
-  type: ExpectedType | ExpectedType[]
-}
-
 export interface CronTaskDefinition {
   name: string
   enabled?: boolean

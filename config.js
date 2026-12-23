@@ -1,437 +1,169 @@
-const ms = require('ms')
-const bytes = require('bytes')
 const dotenv = require('dotenv')
+const bytes = require('bytes')
+const ms = require('ms')
 const path = require('path')
 const fs = require('fs')
-
-/** @import { ExpectedType, SchemaEntry } from './utils/types' */
+const { z } = require('zod')
 
 dotenv.config({ quiet: true })
 
 /**
- * @param {unknown} value
- * @returns {boolean}
- */
-function parseBooleanEnv(value) {
-  if (value === undefined || value === null) return false
-  const v = String(value).trim().toLowerCase()
-  switch (v) {
-    case '1':
-    case 'true':
-    case 'yes':
-    case 'y':
-    case 'on':
-      return true
-    case '0':
-    case 'false':
-    case 'no':
-    case 'n':
-    case 'off':
-      return false
-  }
-  throw new Error(`Invalid boolean value: ${value}`)
-}
-
-/**
- * @param {unknown} value
- * @param {string} envName
- * @returns {number}
- */
-function parseIntegerEnv(value, envName) {
-  const parsed = parseInt(String(value), 10)
-  if (!Number.isFinite(parsed)) {
-    throw new Error(`${envName} must be a valid integer`)
-  }
-  return parsed
-}
-
-/**
- * @param {unknown} value
- * @param {string} envName
- * @returns {number | undefined}
- */
-function parseBytesEnv(value, envName) {
-  if (typeof value !== 'string') return undefined
-  const normalized = value
-    .trim()
-    .replace(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([kmgtp])$/i, '$1$2B')
-  const parsed = bytes(normalized)
-  if (typeof parsed !== 'number' || !Number.isFinite(parsed)) {
-    throw new Error(`${envName} must be a valid byte size`)
-  }
-  return parsed
-}
-
-/**
- * @param {unknown} value
- * @param {string} envName
- * @returns {unknown[]}
- */
-function parseJsonArrayEnv(value, envName) {
-  if (typeof value !== 'string') {
-    throw new Error(`${envName} must be a valid JSON array`)
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(value)
-  } catch {
-    throw new Error(`${envName} must be a valid JSON array`)
-  }
-  if (!Array.isArray(parsed)) {
-    throw new Error(`${envName} must be a JSON array`)
-  }
-  return parsed
-}
-
-/**
- * @param {unknown} value
- * @param {string} envName
- * @returns {number}
- */
-function parseMsEnv(value, envName) {
-  if (typeof value !== 'string') {
-    throw new Error(`${envName} must be a valid duration string`)
-  }
-  const parsed = ms(/** @type {import('ms').StringValue} */ (value))
-  if (!Number.isFinite(parsed)) {
-    throw new Error(`${envName} must be a valid duration string`)
-  }
-  return parsed
-}
-
-/**
- * Plain numbers are already seconds, durations like "5m" are converted.
+ * Text that has to be converted, a converter returns undefined for bad input.
  *
- * @param {unknown} value
- * @param {string} envName
- * @returns {number}
+ * @template T
+ * @param {(value: string) => T | undefined} convert
+ * @param {string} error
  */
-function parseSecondsEnv(value, envName) {
-  const parsed = parseMsEnv(value, envName)
-  return Number.isFinite(Number(value)) ? parsed : Math.ceil(parsed / 1000)
-}
-
-/**
- * @param {unknown} value
- * @returns {string | undefined}
- */
-function parseOptionalTrimmedString(value) {
-  if (typeof value !== 'string') return undefined
-  const trimmed = value.trim()
-  return trimmed ? trimmed : undefined
-}
-
-/**
- * @param {string} key
- * @param {unknown} value
- * @param {ExpectedType | ExpectedType[]} expectedTypes
- */
-function validateParsedEnvType(key, value, expectedTypes) {
-  if (value === undefined || value === null) return
-  const types = Array.isArray(expectedTypes) ? expectedTypes : [expectedTypes]
-  const isValid = types.some((expectedType) => {
-    switch (expectedType) {
-      case 'array':
-        return Array.isArray(value)
-      case 'number':
-        return Number.isFinite(value)
-      case 'boolean':
-        return typeof value === 'boolean'
-      case 'string':
-        return typeof value === 'string'
-      case 'object':
-        return value && typeof value === 'object' && !Array.isArray(value)
-      default:
-        return false
-    }
+function converted(convert, error) {
+  return z.string().transform((value, context) => {
+    const result = convert(value)
+    if (result !== undefined) return result
+    context.addIssue(error)
+    return z.NEVER
   })
-  if (!isValid) {
-    throw new Error(
-      `${key} has invalid type after parsing. Expected ${types.join(' or ')}`
-    )
-  }
 }
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
-function parseNodeEnv(value) {
-  if (typeof value !== 'string') {
-    throw new Error('NODE_ENV must be a string')
-  }
-  const trimmed = value.trim().toLowerCase()
-  const vals = ['development', 'production', 'testing']
-  if (!vals.includes(trimmed)) {
-    throw new Error(`NODE_ENV must be one of: ${vals.join(', ')}`)
-  }
-  return trimmed
-}
-
-/**
- * @param {unknown} baseDirPath
- * @returns {string}
- */
-function validatePath(baseDirPath) {
-  if (!baseDirPath || typeof baseDirPath !== 'string') {
-    throw new Error('BASE_DIR environment variable must be set and be a string')
-  }
+/** @param {string} value @returns {unknown} */
+function parseJson(value) {
   try {
-    const resolvedPath = path.resolve(baseDirPath)
-    if (!fs.existsSync(resolvedPath)) {
-      throw new Error(`BASE_DIR does not exist: ${resolvedPath}`)
-    }
-    const stats = fs.statSync(resolvedPath)
-    if (!stats.isDirectory()) {
-      throw new Error(`BASE_DIR is not a directory: ${resolvedPath}`)
-    }
-    return resolvedPath
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('BASE_DIR')) {
-      throw error
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Invalid BASE_DIR configuration: ${message}`)
+    return JSON.parse(value)
+  } catch {
+    return undefined
   }
 }
 
-/**
- * @param {unknown} basePath
- * @returns {string}
- */
-function validateBasePath(basePath) {
-  if (typeof basePath !== 'string') {
-    throw new Error('BASE_PATH must be a string')
-  }
-  const trimmed = basePath.trim()
-  if (!trimmed.startsWith('/')) {
-    throw new Error('BASE_PATH must start with a forward slash (/)')
-  }
-  if (trimmed.length > 1 && trimmed.endsWith('/')) {
-    throw new Error(
-      'BASE_PATH must not end with a forward slash (/) unless it is just "/"'
-    )
-  }
-  if (trimmed.includes('//')) {
-    throw new Error(
-      'BASE_PATH must not contain consecutive forward slashes (//)'
-    )
-  }
-  if (trimmed.includes(' ')) {
-    throw new Error('BASE_PATH must not contain spaces')
-  }
-  if (trimmed.includes('\\')) {
-    throw new Error('BASE_PATH must not contain backslashes (\\)')
-  }
-  if (trimmed.includes('..')) {
-    throw new Error(
-      'BASE_PATH must not contain ".." to prevent directory traversal'
-    )
-  }
-  if (trimmed === '/') return ''
-  return trimmed ? trimmed : ''
+/** @param {string} value */
+function parseInteger(value) {
+  const number = Number(value)
+  return Number.isInteger(number) ? number : undefined
 }
 
-/** @type {Record<string, SchemaEntry>} */
-const schema = {
-  NODE_ENV: { env: 'NODE_ENV', parse: (v) => parseNodeEnv(v), type: 'string' },
-  PORT: {
-    env: 'PORT',
-    parse: (v) => parseIntegerEnv(v, 'PORT'),
-    type: 'number',
-  },
-  NAME: { env: 'NAME', parse: (v) => v, type: 'string' },
-  HOST: { env: 'HOST', parse: parseOptionalTrimmedString, type: 'string' },
-  BIND: { env: 'BIND', parse: (v) => v, type: 'string' },
-  BASE_PATH: { env: 'BASE_PATH', parse: validateBasePath, type: 'string' },
-  BASE_DIR: { env: 'BASE_DIR', parse: validatePath, type: 'string' },
-  DISALLOWED_DIRS: {
-    env: 'DISALLOWED_DIRS',
-    parse: (v) => parseJsonArrayEnv(v, 'DISALLOWED_DIRS'),
-    type: 'array',
-  },
-  DISALLOWED_FILES: {
-    env: 'DISALLOWED_FILES',
-    parse: (v) => parseJsonArrayEnv(v, 'DISALLOWED_FILES'),
-    type: 'array',
-  },
-  DISALLOWED_EXTENSIONS: {
-    env: 'DISALLOWED_EXTENSIONS',
-    parse: (v) => parseJsonArrayEnv(v, 'DISALLOWED_EXTENSIONS'),
-    type: 'array',
-  },
-  MONGODB_URL: { env: 'MONGODB_URL', parse: (v) => v, type: 'string' },
-  REDIS_URL: {
-    env: 'REDIS_URL',
-    parse: parseOptionalTrimmedString,
-    type: 'string',
-  },
-  REDIS_CACHE_TTL_SECONDS: {
-    env: 'REDIS_CACHE_TTL_SECONDS',
-    parse: (v) => parseSecondsEnv(v, 'REDIS_CACHE_TTL_SECONDS'),
-    type: 'number',
-  },
-  REDIS_CACHE_PATCH_FLAG: {
-    env: 'REDIS_CACHE_PATCH_FLAG',
-    parse: (v) =>
-      typeof v === 'string' && v.trim()
-        ? v.trim()
-        : 'gdl.redis.cache.layer.patched',
-    type: 'string',
-  },
-  SESSION_SECRET: { env: 'SESSION_SECRET', parse: (v) => v, type: 'string' },
-  CORS_ALLOWED_ORIGINS: {
-    env: 'CORS_ALLOWED_ORIGINS',
-    parse: (v) =>
-      typeof v === 'string' && v.trim()
-        ? parseJsonArrayEnv(v, 'CORS_ALLOWED_ORIGINS')
-        : [],
-    type: 'array',
-  },
-  COOKIE_MAX_AGE: {
-    env: 'COOKIE_MAX_AGE',
-    parse: (v) => parseMsEnv(v, 'COOKIE_MAX_AGE'),
-    type: 'number',
-  },
-  MAX_DEPTH: {
-    env: 'MAX_DEPTH',
-    parse: (v) => parseIntegerEnv(v, 'MAX_DEPTH'),
-    type: 'number',
-  },
-  STAT_DIRECTORY_SIZE: {
-    env: 'STAT_DIRECTORY_SIZE',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  STAT_FILE_SIZE: {
-    env: 'STAT_FILE_SIZE',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  PAGINATION_LIMIT: {
-    env: 'PAGINATION_LIMIT',
-    parse: (v) => parseIntegerEnv(v, 'PAGINATION_LIMIT'),
-    type: 'number',
-  },
-  RATE_LIMIT_WINDOW: {
-    env: 'RATE_LIMIT_WINDOW',
-    parse: (v) => parseMsEnv(v, 'RATE_LIMIT_WINDOW'),
-    type: 'number',
-  },
-  RATE_LIMIT_MAX: {
-    env: 'RATE_LIMIT_MAX',
-    parse: (v) => parseIntegerEnv(v, 'RATE_LIMIT_MAX'),
-    type: 'number',
-  },
-  UPSERT_ON_ACCESS: {
-    env: 'UPSERT_ON_ACCESS',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  OAUTH_PROVIDERS: {
-    env: 'OAUTH_PROVIDERS',
-    parse: (v) => parseJsonArrayEnv(v, 'OAUTH_PROVIDERS'),
-    type: 'array',
-  },
-  FILE_UPLOAD_LIMIT: {
-    env: 'FILE_UPLOAD_LIMIT',
-    parse: (v) => parseBytesEnv(v, 'FILE_UPLOAD_LIMIT'),
-    type: 'number',
-  },
-  HASH_ALGORITHM: { env: 'HASH_ALGORITHM', parse: (v) => v, type: 'string' },
-  MAX_PIXELS: {
-    env: 'MAX_PIXELS',
-    parse: (v) => parseIntegerEnv(v, 'MAX_PIXELS'),
-    type: 'number',
-  },
-  MAX_SCALE: {
-    env: 'MAX_SCALE',
-    parse: (v) => parseIntegerEnv(v, 'MAX_SCALE'),
-    type: 'number',
-  },
-  MAX_BUFFER_SIZE: {
-    env: 'MAX_BUFFER_SIZE',
-    parse: (v) => parseBytesEnv(v, 'MAX_BUFFER_SIZE'),
-    type: 'number',
-  },
-  MAX_SEARCH_RESULTS: {
-    env: 'MAX_SEARCH_RESULTS',
-    parse: (v) => parseIntegerEnv(v, 'MAX_SEARCH_RESULTS'),
-    type: 'number',
-  },
-  SIDECAR_FILE: {
-    env: 'SIDECAR_FILE',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  SIDECAR_FILE_EXTENSION: {
-    env: 'SIDECAR_FILE_EXTENSION',
-    parse: (v) => {
-      const extension =
-        typeof v === 'string' && v.trim() ? v.trim().toLowerCase() : '.json'
-      return extension.startsWith('.') ? extension : `.${extension}`
-    },
-    type: 'string',
-  },
-  LOG_LEVEL: {
-    env: 'LOG_LEVEL',
-    parse: (v) => {
-      const intValue = parseInt(String(v), 10)
-      return Number.isFinite(intValue) && String(intValue) === String(v).trim()
-        ? intValue
-        : v
-    },
-    type: ['string', 'number'],
-  },
-  TRANSCODE_VIDEO: {
-    env: 'TRANSCODE_VIDEO',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  TRANSCODE_AUDIO: {
-    env: 'TRANSCODE_AUDIO',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  USE_SYSTEM_FFMPEG: {
-    env: 'USE_SYSTEM_FFMPEG',
-    parse: parseBooleanEnv,
-    type: 'boolean',
-  },
-  FFMPEG_PATH: {
-    env: 'FFMPEG_PATH',
-    parse: (v) => v,
-    type: 'string',
-  },
-  DISCORD_CLIENT_ID: {
-    env: 'DISCORD_CLIENT_ID',
-    parse: parseOptionalTrimmedString,
-    type: 'string',
-  },
-  DISCORD_CLIENT_SECRET: {
-    env: 'DISCORD_CLIENT_SECRET',
-    parse: parseOptionalTrimmedString,
-    type: 'string',
-  },
-  GITHUB_CLIENT_ID: {
-    env: 'GITHUB_CLIENT_ID',
-    parse: parseOptionalTrimmedString,
-    type: 'string',
-  },
-  GITHUB_CLIENT_SECRET: {
-    env: 'GITHUB_CLIENT_SECRET',
-    parse: parseOptionalTrimmedString,
-    type: 'string',
-  },
+/** @param {string} value */
+function parseDuration(value) {
+  const duration = ms(/** @type {import('ms').StringValue} */ (value))
+  return Number.isFinite(duration) ? duration : undefined
 }
-/** @type {Record<string, unknown>} */
-const config = {}
-for (const [key, entry] of Object.entries(schema)) {
-  const { env, parse, type } = entry
-  const value = env ? process.env[env] : undefined
-  const parsed = parse(value)
-  validateParsedEnvType(key, parsed, type)
-  config[key] = parsed
+
+/** @param {string} value */
+function parseBytes(value) {
+  const match = value
+    .trim()
+    .match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(?:([kmgtp]?)b?)$/i)
+  return match ? (bytes(`${match[1]}${match[2]}B`) ?? undefined) : undefined
 }
+
+/** @param {string} value */
+function parseFolder(value) {
+  const folder = path.resolve(value)
+  return fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()
+    ? folder
+    : undefined
+}
+
+const JSON_ARRAY = 'must be a JSON array of strings'
+const DURATION = 'must be a duration like 30s, 5m, or 1h'
+
+const text = z.string()
+const trimmed = z.string().trim()
+const boolean = trimmed.pipe(z.stringbool({ error: 'must be true or false' }))
+const integer = converted(parseInteger, 'must be a whole number')
+const byteSize = converted(parseBytes, 'must be a size like 500KB or 100MB')
+const duration = converted(parseDuration, DURATION)
+// plain numbers are already seconds, durations like "5m" are converted
+const seconds = converted((value) => {
+  const parsed = parseDuration(value)
+  if (parsed === undefined || Number.isFinite(Number(value))) return parsed
+  return Math.ceil(parsed / 1000)
+}, DURATION)
+const stringArray = converted(parseJson, JSON_ARRAY).pipe(
+  z.array(z.string(JSON_ARRAY), JSON_ARRAY)
+)
+const basePath = trimmed
+  .regex(/^\//, 'must start with a forward slash (/)')
+  .regex(/^(?:\/|.*[^/])$/, 'must not end with a forward slash (/)')
+  .regex(
+    /^(?!.*(?:\/\/|\.\.|[\s\\]))/,
+    'must not contain "//", "..", spaces, or backslashes'
+  )
+  .transform((value) => (value === '/' ? '' : value))
+
+const schema = z.object({
+  NODE_ENV: trimmed
+    .toLowerCase()
+    .pipe(
+      z.enum(
+        ['development', 'production', 'testing'],
+        'must be development, production, or testing'
+      )
+    ),
+  PORT: integer,
+  NAME: text.optional(),
+  HOST: trimmed.optional(),
+  BIND: text.optional(),
+  BASE_PATH: basePath,
+  BASE_DIR: converted(parseFolder, 'must be an existing folder'),
+  DISALLOWED_DIRS: stringArray,
+  DISALLOWED_FILES: stringArray,
+  DISALLOWED_EXTENSIONS: stringArray,
+  MONGODB_URL: text.optional(),
+  REDIS_URL: trimmed.optional(),
+  REDIS_CACHE_TTL_SECONDS: seconds,
+  REDIS_CACHE_PATCH_FLAG: trimmed.default('gdl.redis.cache.layer.patched'),
+  SESSION_SECRET: text.optional(),
+  CORS_ALLOWED_ORIGINS: stringArray.default([]),
+  COOKIE_MAX_AGE: duration,
+  MAX_DEPTH: integer,
+  STAT_DIRECTORY_SIZE: boolean.default(false),
+  STAT_FILE_SIZE: boolean.default(false),
+  PAGINATION_LIMIT: integer,
+  RATE_LIMIT_WINDOW: duration,
+  RATE_LIMIT_MAX: integer,
+  UPSERT_ON_ACCESS: boolean.default(false),
+  OAUTH_PROVIDERS: stringArray,
+  FILE_UPLOAD_LIMIT: byteSize.optional(),
+  HASH_ALGORITHM: text.optional(),
+  MAX_PIXELS: integer,
+  MAX_SCALE: integer,
+  MAX_BUFFER_SIZE: byteSize.optional(),
+  MAX_SEARCH_RESULTS: integer,
+  SIDECAR_FILE: boolean.default(false),
+  SIDECAR_FILE_EXTENSION: trimmed
+    .toLowerCase()
+    .transform((value) => (value.startsWith('.') ? value : `.${value}`))
+    .default('.json'),
+  LOG_LEVEL: text
+    .transform((value) => (/^\s*\d+\s*$/.test(value) ? Number(value) : value))
+    .optional(),
+  TRANSCODE_VIDEO: boolean.default(false),
+  TRANSCODE_AUDIO: boolean.default(false),
+  USE_SYSTEM_FFMPEG: boolean.default(false),
+  FFMPEG_PATH: text.optional(),
+  DISCORD_CLIENT_ID: trimmed.optional(),
+  DISCORD_CLIENT_SECRET: trimmed.optional(),
+  GITHUB_CLIENT_ID: trimmed.optional(),
+  GITHUB_CLIENT_SECRET: trimmed.optional(),
+})
+
+function loadConfig() {
+  // a blank value counts as missing
+  const values = Object.fromEntries(
+    Object.keys(schema.shape)
+      .filter((name) => process.env[name]?.trim())
+      .map((name) => [name, process.env[name]])
+  )
+  const result = schema.safeParse(values)
+  if (result.success) return result.data
+  const problems = result.error.issues.map((issue) => {
+    const name = String(issue.path[0])
+    return name in values
+      ? `${name} ${issue.message}, got "${values[name]}"`
+      : `${name} is required`
+  })
+  throw new Error(
+    `Invalid settings:\n${[...new Set(problems)].map((problem) => `- ${problem}`).join('\n')}`
+  )
+}
+
+const config = loadConfig()
 console.info('Config loaded successfully')
 module.exports = config

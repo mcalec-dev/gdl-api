@@ -77,7 +77,8 @@
     "slash": "^5",
     "swagger-ui-express": "^5",
     "uuid": "^14",
-    "validator": "^13"
+    "validator": "^13",
+    "zod": "^4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
