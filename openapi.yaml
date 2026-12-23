@@ -214,6 +214,9 @@ paths:
           description: User successfully logged out
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -409,6 +412,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -445,6 +451,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -477,6 +486,9 @@ paths:
           description: Provider unlinking moved to DELETE /auth/provider/link/{provider}
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -518,6 +530,8 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
@@ -534,6 +548,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -602,6 +619,8 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
@@ -643,6 +662,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -717,6 +739,8 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
@@ -758,6 +782,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -874,6 +901,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -925,6 +955,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -984,6 +1017,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1053,6 +1089,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1106,6 +1145,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1168,6 +1210,9 @@ paths:
                     type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1230,6 +1275,9 @@ paths:
                     type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1276,6 +1324,19 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           description: List of pools with pagination info
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
@@ -1294,6 +1355,9 @@ paths:
                       $ref: '#/components/schemas/Pool'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1356,6 +1420,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1396,6 +1463,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1464,6 +1534,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1505,6 +1578,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1553,6 +1629,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1613,6 +1692,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1673,6 +1755,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1753,6 +1838,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1840,6 +1928,9 @@ paths:
                           $ref: '#/components/schemas/CollectionStats'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -1967,6 +2058,9 @@ paths:
                     $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2023,6 +2117,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2059,6 +2156,9 @@ paths:
                     $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2130,6 +2230,9 @@ paths:
                           type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2181,6 +2284,9 @@ paths:
                       type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2229,6 +2335,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2321,6 +2430,9 @@ paths:
                         type: string
         '401':
           description: User not authenticated or not an admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2365,6 +2477,9 @@ paths:
                 type: object
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2387,6 +2502,9 @@ paths:
           description: Task created successfully
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2413,6 +2531,9 @@ paths:
       responses:
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2446,6 +2567,9 @@ paths:
           description: Task updated successfully
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2527,6 +2651,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2887,6 +3014,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/problem+json:
               schema:
@@ -2906,6 +3036,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  headers:
+    WWWAuthenticate:
+      description: The login the endpoint needs, always the session cookie
+      schema:
+        type: string
+        example: Cookie realm="gdl-api"
+    PageLinks:
+      description: Links to the next and previous page (RFC 8288), relative to the requested URL
+      schema:
+        type: string
+        example: <?limit=50&page=1>; rel="prev", <?limit=50&page=3>; rel="next"
   parameters:
     FileSortName:
       in: query
@@ -3036,6 +3177,9 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     Unauthorized:
       description: User is not authenticated
+      headers:
+        WWW-Authenticate:
+          $ref: '#/components/headers/WWWAuthenticate'
       content:
         application/problem+json:
           schema:

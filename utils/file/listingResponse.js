@@ -43,6 +43,16 @@ function setPaginationHeaders(res, totalCount, page, limit) {
   res.set('X-Total-Count', String(safeTotal))
   res.set('X-Has-More', String(hasMore))
   res.set('X-Page-Count', String(pageCount))
+  const [, query = ''] = res.req.originalUrl.split(/\?(.*)/)
+  const pageLink = (/** @type {number} */ target) => {
+    const params = new URLSearchParams(query)
+    params.set('page', String(target))
+    return `?${params}`
+  }
+  if (safePage > 1) {
+    res.links({ prev: pageLink(Math.min(safePage - 1, pageCount)) })
+  }
+  if (hasMore) res.links({ next: pageLink(safePage + 1) })
 }
 
 /**

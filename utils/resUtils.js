@@ -152,6 +152,8 @@ function sendError(res, status, message = null, options = {}) {
     ...extensions,
   }
   noStoreOnError(res, status)
+  // required on every 401, browsers only show a popup for schemes like Basic
+  if (status === 401) res.set('WWW-Authenticate', 'Cookie realm="gdl-api"')
   return res.status(status).type('application/problem+json').json(problem)
 }
 

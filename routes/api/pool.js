@@ -16,6 +16,7 @@ const {
 } = require('../../utils/pool/helpers')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
+const { setPaginationHeaders } = require('../../utils/file/listingResponse')
 
 /**
  * @param {Record<string, any>} pool
@@ -82,6 +83,7 @@ router.get(
           }
         }
       )
+      setPaginationHeaders(res, result.total, result.page, result.limit)
       return sendResponse(res, 200).json(result)
     } catch (error) {
       log.error('Error retrieving pools:', error)
