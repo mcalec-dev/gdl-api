@@ -1,15 +1,11 @@
+const ipaddr = require('ipaddr.js')
 const log = require('./logHandler')
-/** @param {string | undefined | null} ip */
-function normalizeIp(ip) {
-  if (typeof ip !== 'string') return ''
-  const trimmed = ip.trim()
-  if (!trimmed) return ''
-  return trimmed.replace(/^::ffff:/, '')
-}
+
 /** @param {import('express').Request} req */
 function getRequestIp(req) {
-  const ip = normalizeIp(typeof req?.ip === 'string' ? req.ip : '')
-  return ip
+  const ip = String(req?.ip || '').trim()
+  // an IPv4 address can arrive in several IPv6 forms, store one
+  return ipaddr.isValid(ip) ? ipaddr.process(ip).toString() : ip
 }
 /**
  * @param {import('express').Request} req
