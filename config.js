@@ -179,6 +179,10 @@ function loadConfig() {
   )
 }
 
-const config = loadConfig()
-console.info('Config loaded successfully')
-module.exports = config
+function initConfig() {
+  const config = loadConfig()
+  console.info('Config loaded successfully')
+  return config
+}
+
+module.exports = initConfig()
