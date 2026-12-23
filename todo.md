@@ -40,8 +40,8 @@
   - later: save settings to the user account so they sync between devices
 
 - HTTP content negotiation and media-type handling:
-  - use Express 5's built-in `req.accepts()` methods where possible
-  - evaluate `content-type` for RFC 9110 Content-Type parsing, formatting, and validation
+  - use Express 5's built-in `req.accepts()`, `req.acceptsEncodings()`, `req.acceptsLanguages()`, and `req.is()` where possible
+  - evaluate `content-type` only for standalone RFC 9110 Content-Type parsing, formatting, and validation
   - evaluate `negotiator` only if lower-level negotiation is needed
   - follow the IANA media type registry and RFC 6838 registration rules
 
@@ -65,9 +65,17 @@
 
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
-- HTTP and types:
-  - use Express 5 `req.accepts()`, `req.acceptsEncodings()`, `req.acceptsLanguages()`, and `req.is()` where possible
-  - evaluate `content-type` only for standalone Content-Type parsing and serialization
+- build urls with `new URL()` instead of joining strings in the backend:
+  - add one helper in `utils/urlUtils.js` and use it everywhere
+  - links: `utils/search/searchDatabase.js`, `utils/file/listing.js`, `routes/api/random.js`, and the index routes for api, admin, auth, provider, and user
+  - config: `server.js` (docs), `utils/sitemap.js`, `utils/passport.js`, and `utils/urlUtils.js`
+  - watch for paths starting with `//` (switches host), a leading `/` (drops `BASE_PATH`), and invalid `Host` headers (throws)
+  - compare the output before and after, with and without `BASE_PATH`, and keep the oauth callback urls identical
+
+- move types into `.d.ts` files to prepare for typescript:
+  - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and keep it in step with `typeGuards.js`
+  - move typedefs out of `config.js`, the endpoints (`auth/provider.js`, `user/color.js`, `user/dashboard.js`), and the helpers in `utils/`
+  - merge duplicates: `AuthenticatedUser` (3 versions), `UserColorObject` (2), and `ResizeInput` (2 different shapes)
 
 - date and time handling:
   - retain native `Date` and `ms` for existing functionality
@@ -98,6 +106,14 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 - files two or more folders below the author skip the openapi checks:
   - partial: the route checks `scale` and `kernel` itself
   - left: the other query params are still unchecked there
+- `scale` above `MAX_SCALE` or small enough for a 0px image returns 500 and should be 400, and gifs ignore `MAX_SCALE`
+- links use the internal host when a proxy sends `X-Forwarded-Host`
+- cached listing pages keep the urls of the first host that asked
+- failed oauth logins redirect to `/` and ignore `BASE_PATH`
+- `REDIS_CACHE_TTL_SECONDS=5m` becomes 300000 seconds
+- `constructApiUrl` drops `/api` from the url
+- pools save unknown file ids when none of the given files exist
+- removing files from a pool skips deleted files when at least one given file still exists
 - uploads (from reading):
   - nothing reads files back out of GridFS
 
