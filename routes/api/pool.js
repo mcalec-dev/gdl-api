@@ -101,10 +101,7 @@ router.post(
       return sendResponse.error(res, 400, 'Pool name is required')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuids =
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+      const fileUuids = await resolveFileUuidsFromInput(files)
       const now = new Date()
       const createdPool = await Pool.findOneAndUpdate(
         { uuid: { $eq: uuidv4() } },
@@ -202,10 +199,7 @@ router.put(
     }
     try {
       if (files !== undefined) {
-        const normalizedFileUuids = normalizeFileUuidsInput(files)
-        const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-        updateDoc.files =
-          resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+        updateDoc.files = await resolveFileUuidsFromInput(files)
       }
       const updatedPool = await Pool.findOneAndUpdate(
         { uuid: { $eq: uuid } },
@@ -302,10 +296,7 @@ router.post(
       return sendResponse.error(res, 400, 'files must be a non-empty array')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuids =
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+      const fileUuids = await resolveFileUuidsFromInput(files)
       if (fileUuids.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
@@ -356,18 +347,15 @@ router.delete(
       return sendResponse.error(res, 400, 'files must be a non-empty array')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuidsToRemove = new Set(
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
-      )
-      if (fileUuidsToRemove.size === 0) {
+      // not looked up, so files that were deleted can still be removed
+      const fileUuidsToRemove = normalizeFileUuidsInput(files)
+      if (fileUuidsToRemove.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
       const updatedPool = await Pool.findOneAndUpdate(
         { uuid: { $eq: uuid } },
         {
-          $pull: { files: { $in: [...fileUuidsToRemove] } },
+          $pull: { files: { $in: fileUuidsToRemove } },
           $set: { modified: new Date() },
         },
         {

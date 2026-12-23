@@ -108,8 +108,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
   - left: the other query params are still unchecked there
 - links use the internal host when a proxy sends `X-Forwarded-Host`
 - cached listing pages keep the urls of the first host that asked
-- pools save unknown file ids when none of the given files exist
-- removing files from a pool skips deleted files when at least one given file still exists
 - uploads (from reading):
   - nothing reads files back out of GridFS
 
