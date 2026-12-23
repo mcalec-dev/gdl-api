@@ -149,7 +149,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/login/:
@@ -188,19 +188,19 @@ paths:
         '400':
           description: Missing credentials, user not found, or invalid password
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: User already logged in
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/logout/:
@@ -215,13 +215,13 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/register/:
@@ -257,19 +257,19 @@ paths:
         '400':
           description: Missing required fields or invalid email format
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: Username or email already exists
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/:
@@ -319,13 +319,13 @@ paths:
         '400':
           description: Invalid provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Authentication error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/callback/{provider}:
@@ -379,7 +379,7 @@ paths:
         '400':
           description: Invalid OAuth provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
@@ -404,13 +404,13 @@ paths:
         '400':
           description: Invalid provider or provider already linked
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -418,7 +418,7 @@ paths:
         '500':
           description: Failed to initialize provider linking
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -440,13 +440,13 @@ paths:
         '400':
           description: Invalid provider, provider not linked, or no other authentication method remains
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -454,7 +454,7 @@ paths:
         '500':
           description: Failed to unlink provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/unlink/{provider}:
@@ -478,7 +478,7 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -529,25 +529,25 @@ paths:
         '400':
           description: Invalid cache or listing query parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/:
@@ -632,31 +632,31 @@ paths:
         '400':
           description: Invalid path parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Collection not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/{author}/:
@@ -747,37 +747,37 @@ paths:
         '404':
           description: Path not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: Invalid path, cache, or media query parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Requested file operation is not implemented or transcoding is disabled
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/{author}/{splat}*:
@@ -863,37 +863,37 @@ paths:
         '400':
           description: Invalid path or media query parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File or directory not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Requested file operation is not implemented or transcoding is disabled
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /download/:
@@ -920,31 +920,31 @@ paths:
         '400':
           description: Missing or invalid uuid parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File not found or not accessible
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -979,31 +979,31 @@ paths:
         '400':
           description: Missing or invalid uuid parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File not found or not accessible
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
@@ -1042,31 +1042,31 @@ paths:
         '400':
           description: No file provided
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: File is over the size limit
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: File upload failed
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /uuid/{uuid}/{type}:
@@ -1101,31 +1101,31 @@ paths:
         '400':
           description: Invalid UUID or type parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File or directory not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /random:
@@ -1169,25 +1169,25 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No file found in database
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /random/:
@@ -1231,25 +1231,25 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No file found in database
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool:
@@ -1295,13 +1295,13 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -1351,19 +1351,19 @@ paths:
         '400':
           description: Invalid pool name or request parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool/{uuid}:
@@ -1391,25 +1391,25 @@ paths:
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -1459,25 +1459,25 @@ paths:
         '400':
           description: Invalid UUID or request parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -1500,25 +1500,25 @@ paths:
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool/{uuid}/files:
@@ -1548,25 +1548,25 @@ paths:
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found or the pool has no files
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -1608,25 +1608,25 @@ paths:
         '400':
           description: Invalid UUID or empty files array
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool or files not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -1668,25 +1668,25 @@ paths:
         '400':
           description: Invalid UUID or empty files array
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool or files not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /search/:
@@ -1748,19 +1748,19 @@ paths:
         '400':
           description: Empty search query
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /stats/:
@@ -1841,19 +1841,19 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /health/:
@@ -1968,7 +1968,7 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -1976,13 +1976,13 @@ paths:
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -2018,13 +2018,13 @@ paths:
         '400':
           description: Invalid color value provided
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2032,13 +2032,13 @@ paths:
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/color/reset:
@@ -2060,7 +2060,7 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2068,13 +2068,13 @@ paths:
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/dashboard/:
@@ -2131,7 +2131,7 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2139,13 +2139,13 @@ paths:
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/session/:
@@ -2182,7 +2182,7 @@ paths:
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2190,13 +2190,13 @@ paths:
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/session/{uuid}:
@@ -2218,19 +2218,19 @@ paths:
         '400':
           description: Missing or invalid UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Session not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2238,7 +2238,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/announcements:
@@ -2280,7 +2280,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/:
@@ -2322,7 +2322,7 @@ paths:
         '401':
           description: User not authenticated or not an admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2330,7 +2330,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/users:
@@ -2347,7 +2347,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tasks:
@@ -2366,7 +2366,7 @@ paths:
         '401':
           description: User not authorized as admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2374,7 +2374,7 @@ paths:
         '500':
           description: Failed to fetch tasks
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -2388,7 +2388,7 @@ paths:
         '401':
           description: User not authorized as admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2396,7 +2396,7 @@ paths:
         '500':
           description: Failed to create task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tasks/{id}:
@@ -2414,7 +2414,7 @@ paths:
         '401':
           description: User not authorized as admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2422,13 +2422,13 @@ paths:
         '404':
           description: Task not found (the current handler has no task records)
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to fetch task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -2447,7 +2447,7 @@ paths:
         '401':
           description: User not authorized as admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2455,7 +2455,7 @@ paths:
         '500':
           description: Failed to update task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/user/{id}:
@@ -2479,7 +2479,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -2502,7 +2502,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/user/{id}/action:
@@ -2522,13 +2522,13 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2567,7 +2567,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tags/{id}:
@@ -2589,7 +2589,7 @@ paths:
         '501':
           description: Tag creation is not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -2610,7 +2610,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -2631,7 +2631,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/dmca:
@@ -2648,7 +2648,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -2664,7 +2664,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/dmca/{id}:
@@ -2686,7 +2686,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/file/duplicates:
@@ -2703,7 +2703,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/file/uri-check:
@@ -2720,7 +2720,7 @@ paths:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/cache/purge:
@@ -2797,7 +2797,7 @@ paths:
         '400':
           description: Title is required
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
@@ -2807,7 +2807,7 @@ paths:
         '500':
           description: Error creating announcement
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/announcements/{uuid}:
@@ -2845,7 +2845,7 @@ paths:
         '400':
           description: Invalid UUID or severity not provided
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
@@ -2855,13 +2855,13 @@ paths:
         '404':
           description: Announcement not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Error updating announcement
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -2882,13 +2882,13 @@ paths:
         '400':
           description: Invalid UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized as admin
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
@@ -2896,13 +2896,13 @@ paths:
         '404':
           description: Announcement not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Error deleting announcement
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
@@ -3031,13 +3031,13 @@ components:
     Forbidden:
       description: Authenticated user does not have the required role
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Unauthorized:
       description: User is not authenticated
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
@@ -3347,28 +3347,32 @@ components:
           nullable: true
     ErrorResponse:
       type: object
+      description: Problem Details for HTTP APIs (RFC 9457)
       properties:
-        message:
+        type:
           type: string
-          description: Error message
+          description: Identifies the type of problem, `about:blank` when the status says it all
+          example: about:blank
+        title:
+          type: string
+          description: Name of the HTTP status
+          example: Not Found
         status:
           type: integer
           description: HTTP status code
-        error:
-          type: boolean
-          description: Present on errors returned by sendResponse.error
+          example: 404
+        detail:
+          type: string
+          description: What went wrong
+        message:
+          type: string
+          description: Same text as `detail`, only sent by some endpoints. Use `detail`, or `title` when there is none.
+      required:
+        - type
+        - title
+        - status
     UnauthorizedResponse:
-      type: object
-      properties:
-        message:
-          type: string
-          description: Error message
-        status:
-          type: integer
-          description: HTTP status code
-        error:
-          type: boolean
-          description: Present on errors returned by sendResponse.error
+      $ref: '#/components/schemas/ErrorResponse'
   securitySchemes:
     cookieAuth:
       type: apiKey

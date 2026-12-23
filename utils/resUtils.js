@@ -90,15 +90,18 @@ function sendResponse(res, status, message = null, options = {}) {
     }
   }
   let sent = false
-  applyCache(res, status, options)
-  if (message !== null) {
+  if (status >= 400) {
     sent = true
-    res.status(status).json({ message, status })
-  } else if (status >= 400) {
-    sent = true
-    res
-      .status(status)
-      .json({ message: STATUS_CODES[status] ?? 'Error', status })
+    // clients of these endpoints read message, the standard name is detail
+    sendError(res, status, message, {
+      extensions: { message: message ?? STATUS_CODES[status] ?? 'Error' },
+    })
+  } else {
+    applyCache(res, status, options)
+    if (message !== null) {
+      sent = true
+      res.status(status).json({ message, status })
+    }
   }
   return {
     /** @param {object} json */
