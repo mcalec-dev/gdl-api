@@ -3,16 +3,7 @@ const log = require('../logHandler')
 const { MAX_PIXELS, MAX_SCALE } = /** @type {any} */ (require('../../config'))
 const { getSafeMtime } = require('./metadata')
 const { buildExifPayload } = require('./exif')
-const validKernels = [
-  'nearest',
-  'linear',
-  'cubic',
-  'mitchell',
-  'lanczos2',
-  'lanczos3',
-  'mks2013',
-  'mks2021',
-]
+const { VALID_KERNELS } = require('../file/typeGuards')
 
 /** @typedef {{ width?: number, height?: number, scale?: number, kernel?: keyof import('sharp').KernelEnum, quality?: number }} ResizeInput */
 
@@ -50,7 +41,7 @@ function getScaledSize(width, height, scale) {
 
 /** @param {keyof import('sharp').KernelEnum | undefined} kernel @param {number | undefined} scale @param {string} imagePath */
 function resolveKernel(kernel, scale, imagePath) {
-  if (kernel && !validKernels.includes(kernel)) {
+  if (kernel && !VALID_KERNELS.includes(kernel)) {
     log.warn(
       'Invalid kernel:',
       kernel,
@@ -186,5 +177,4 @@ async function resizeImage(imagePath, input) {
 module.exports = {
   resizeImage,
   getScaledSize,
-  validKernels,
 }

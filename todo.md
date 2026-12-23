@@ -139,7 +139,6 @@ these are unused or have no effect, but some are still relevant and removing the
 - root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win)
 - the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
 - the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js`
-- the kernel list in `utils/file/typeGuards.js` and `utils/image/resize.js`
 - `routes/api/uuid.js` queries both files and directories when only one is needed
 
 ### decide

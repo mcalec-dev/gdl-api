@@ -3,6 +3,17 @@ const log = require('../logHandler')
 const { DISALLOWED_EXTENSIONS } = /** @type {any} */ (require('../../config'))
 const { isSidecarFile } = require('./sidecar')
 
+const VALID_KERNELS = [
+  'nearest',
+  'cubic',
+  'linear',
+  'mitchell',
+  'lanczos2',
+  'lanczos3',
+  'mks2013',
+  'mks2021',
+]
+
 /** @param {string} filePath */
 function hasAllowedExtension(filePath) {
   if (!filePath) return false
@@ -51,18 +62,8 @@ function allowedQualityParams(param) {
 
 /** @param {string} param */
 function isValidKernel(param) {
-  const VAILD_KERNELS = [
-    'nearest',
-    'cubic',
-    'linear',
-    'mitchell',
-    'lanczos2',
-    'lanczos3',
-    'mks2013',
-    'mks2021',
-  ]
   return (
-    typeof param === 'string' && VAILD_KERNELS.includes(param.toLowerCase())
+    typeof param === 'string' && VALID_KERNELS.includes(param.toLowerCase())
   )
 }
 
@@ -104,6 +105,7 @@ function isDisallowedExtension(filename) {
 }
 
 module.exports = {
+  VALID_KERNELS,
   hasAllowedExtension,
   hasAnyExtension,
   isDocFile,
