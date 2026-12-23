@@ -68,7 +68,8 @@ function isValidKernel(param) {
 
 /** @param {string} filename */
 function isDocFile(filename) {
-  return hasAnyExtension(filename, ['.doc', '.docx'])
+  // mammoth cannot read the older .doc format, those are sent as they are
+  return hasAnyExtension(filename, ['.docx'])
 }
 
 /** @param {string} filename */

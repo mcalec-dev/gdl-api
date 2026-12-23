@@ -98,7 +98,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 - files two or more folders below the author skip the openapi checks:
   - partial: the route checks `scale` and `kernel` itself
   - left: the other query params are still unchecked there
-- `.doc` files go to `mammoth`, which only reads `.docx`, so they return 500
 - search (from reading):
   - directories are labelled `file` because the label depends on `collection`, which directories also have
   - result urls drop the port
