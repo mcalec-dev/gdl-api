@@ -103,9 +103,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 ### fix first
 
 - `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
-- files two or more folders below the author skip the openapi checks:
-  - partial: the route checks `scale` and `kernel` itself
-  - left: the other query params are still unchecked there
 - links use the internal host when a proxy sends `X-Forwarded-Host`
 - cached listing pages keep the urls of the first host that asked
 - uploads (from reading):

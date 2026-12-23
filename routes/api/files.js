@@ -402,7 +402,7 @@ router.get(
             scaleParam === undefined || scaleParam === ''
               ? NaN
               : Number(scaleParam)
-          // openapi only checks files directly below the author, so check here too
+          // openapi checks types and names, but not negative or infinite scales
           if (!kernel && kernelParam) {
             log.debug('Invalid kernel parameter provided:', kernelParam)
             return sendResponse(res, 400, 'Invalid kernel parameter')

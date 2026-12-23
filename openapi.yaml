@@ -780,7 +780,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /files/{collection}/{author}/{splat}:
+  /files/{collection}/{author}/{splat}*:
     get:
       tags:
         - Files

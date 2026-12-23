@@ -95,6 +95,13 @@ async function initSwagger() {
       },
     ]
     swaggerSpec.info.version = packageMetadata.version
+    // the validator needs {name}* for nested paths, but swagger ui shows the *
+    swaggerSpec.paths = Object.fromEntries(
+      Object.entries(swaggerSpec.paths).map(([route, operations]) => [
+        route.replace(/\}\*/g, '}'),
+        operations,
+      ])
+    )
     app.use(`${BASE_PATH}/docs`, swaggerUi.serve, swaggerUi.setup(swaggerSpec))
   } catch (error) {
     log.error('Error loading Swagger spec:', error)
