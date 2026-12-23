@@ -297,6 +297,7 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
 
 /** @param {string} realPath */
 async function upsertAccessedItem(realPath) {
+  if (!UPSERT_ON_ACCESS) return null
   if (!realPath) {
     log.debug('No path provided for upsert')
     return null
@@ -387,15 +388,6 @@ async function upsertAccessedItem(realPath) {
   }
 }
 
-/** @param {string} realPath */
-async function maybeUpsertAccessed(realPath) {
-  if (!UPSERT_ON_ACCESS) return
-  try {
-    await upsertAccessedItem(realPath)
-  } catch (err) {
-    log.error('Background upsertAccessedItem failed:', err)
-  }
-}
 /**
  * @param {string} realPath
  * @param {boolean} [isDirectory]
@@ -442,6 +434,5 @@ module.exports = {
   upsertDirectoryEntry,
   upsertFileEntry,
   upsertAccessedItem,
-  maybeUpsertAccessed,
   deleteEntry,
 }

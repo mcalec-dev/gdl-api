@@ -32,7 +32,7 @@ const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy.js')
 const { getTranscodeOptions } = require('../../utils/video/convert.js')
 const { streamTranscodedMedia } = require('../../utils/video/stream.js')
 const {
-  maybeUpsertAccessed,
+  upsertAccessedItem,
   deleteEntry,
 } = require('../../utils/file/upsert.js')
 const { batchFetchFileMetadata } = require('../../utils/file/metadataCache.js')
@@ -250,7 +250,7 @@ router.get(
       if (!req.user) {
         return sendResponse(res, 401, 'Unauthorized')
       }
-      await maybeUpsertAccessed(realPath)
+      await upsertAccessedItem(realPath)
       const { sortBy, direction } = parseSortQuery(req.query)
       const limitRawDir = parseInt(
         typeof req.query.limit === 'string' ? req.query.limit : '',
@@ -434,7 +434,7 @@ router.get(
           }
           if (rawParam) {
             log.debug('Returning raw file without modifications')
-            await maybeUpsertAccessed(realPath)
+            await upsertAccessedItem(realPath)
             return await sendStoredFile(res, realPath)
           }
           if (
@@ -443,7 +443,7 @@ router.get(
             !quality &&
             !shouldConvertToGif
           ) {
-            await maybeUpsertAccessed(realPath)
+            await upsertAccessedItem(realPath)
             return await sendStoredFile(res, realPath)
           }
           /** @type {import('../../utils/image/types').ResizeInput} */
@@ -469,7 +469,7 @@ router.get(
               'Cache-Control': 'no-cache',
               'X-Content-Type-Options': 'nosniff',
             })
-            await maybeUpsertAccessed(realPath)
+            await upsertAccessedItem(realPath)
             return sendImageStream(
               res,
               convertedTransformer,
@@ -493,20 +493,20 @@ router.get(
               const metadataTransformer = await applyMetadata(realPath, quality)
               if (metadataTransformer) {
                 res.type(mimeType)
-                await maybeUpsertAccessed(realPath)
+                await upsertAccessedItem(realPath)
                 return sendImageStream(
                   res,
                   metadataTransformer,
                   'Failed to process image'
                 )
               } else {
-                await maybeUpsertAccessed(realPath)
+                await upsertAccessedItem(realPath)
                 return await sendStoredFile(res, realPath)
               }
             }
             if (transformer) {
               res.type(mimeType)
-              await maybeUpsertAccessed(realPath)
+              await upsertAccessedItem(realPath)
               return sendImageStream(res, transformer, 'Failed to resize image')
             }
             if (transformer === null) {
@@ -518,14 +518,14 @@ router.get(
             const metadataTransformer = await applyMetadata(realPath, quality)
             if (metadataTransformer) {
               res.type(mimeType)
-              await maybeUpsertAccessed(realPath)
+              await upsertAccessedItem(realPath)
               return sendImageStream(
                 res,
                 metadataTransformer,
                 'Failed to process image'
               )
             } else {
-              await maybeUpsertAccessed(realPath)
+              await upsertAccessedItem(realPath)
               return await sendStoredFile(res, realPath)
             }
           }
@@ -563,11 +563,11 @@ router.get(
           ) {
             return sendResponse(res, 501, 'Audio transcoding is disabled')
           }
-          await maybeUpsertAccessed(realPath)
+          await upsertAccessedItem(realPath)
           return streamTranscodedMedia(req, res, realPath, transcodeOptions)
         } else {
           log.debug('Sending ', realPath, 'without transcoding')
-          await maybeUpsertAccessed(realPath)
+          await upsertAccessedItem(realPath)
           return await sendStoredFile(res, realPath)
         }
       }
@@ -576,7 +576,7 @@ router.get(
           const result = await require('mammoth').convertToHtml({
             path: realPath,
           })
-          await maybeUpsertAccessed(realPath)
+          await upsertAccessedItem(realPath)
           res.type('text/html; charset=utf-8')
           res.set('X-Content-Type-Options', 'nosniff')
           res.set(
@@ -597,7 +597,7 @@ router.get(
         return sendResponse(res, 501, 'SWF file handling not implemented')
       }
       try {
-        await maybeUpsertAccessed(realPath)
+        await upsertAccessedItem(realPath)
         return await sendStoredFile(res, realPath)
       } catch (error) {
         log.error('Error in sending file:', error)
