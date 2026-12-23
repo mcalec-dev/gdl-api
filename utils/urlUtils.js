@@ -92,7 +92,11 @@ async function constructUrl(path) {
 async function constructApiUrl(path) {
   const host = await resolveHost(undefined)
   const basePath = getBasePath()
-  const url = new URL(path, `https://${host}${basePath}/api`)
+  // the base needs a trailing slash and the path no leading one to keep /api
+  const url = new URL(
+    path.replace(/^\/+/, ''),
+    `https://${host}${basePath}/api/`
+  )
   return url.toString()
 }
 
