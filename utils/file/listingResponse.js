@@ -26,14 +26,6 @@ function parseCacheQuery(cacheQuery) {
   return { isValid: false, useCache: true }
 }
 
-/** @param {Array<Record<string, any>>} entries */
-function listingETag(entries) {
-  return entries.reduce((latest, entry) => {
-    const modified = entry?.modified ? new Date(entry.modified).getTime() : 0
-    return Math.max(latest, Number.isFinite(modified) ? modified : 0)
-  }, 0)
-}
-
 /**
  * @param {import('express').Response} res
  * @param {number} totalCount
@@ -117,7 +109,6 @@ async function getPaginatedDirectoryContents(
 
 module.exports = {
   parseCacheQuery,
-  listingETag,
   setPaginationHeaders,
   getPaginatedDirectoryContents,
 }

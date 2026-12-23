@@ -16,7 +16,6 @@ const {
 } = require('../../utils/pool/helpers')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
 
 /**
  * @param {Record<string, any>} pool
@@ -155,7 +154,6 @@ router.get(
       if (!pool) {
         return sendResponse.error(res, 404, 'Pool not found')
       }
-      if (checkETag(req, res, new Date(pool.modified))) return
       return sendResponse(res, 200).json(serializePool(pool))
     } catch (error) {
       log.error('Error retrieving pool:', error)

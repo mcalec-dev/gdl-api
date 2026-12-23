@@ -42,7 +42,6 @@ const {
 } = require('../../utils/file/paginationCache.js')
 const {
   parseCacheQuery,
-  listingETag,
   setPaginationHeaders,
   getPaginatedDirectoryContents,
 } = require('../../utils/file/listingResponse.js')
@@ -56,7 +55,6 @@ const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
 const { getRequestOrigin } = require('../../utils/urlUtils')
-const { checkETag } = require('../../utils/etag')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
 const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
 
@@ -102,7 +100,6 @@ router.get(
         if (cached) {
           log.debug('Returning cached pagination result for root directory')
           setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          if (checkETag(req, res, listingETag(cached.items))) return
           return sendResponse(res, 200).json(cached.items)
         }
       }
@@ -139,7 +136,6 @@ router.get(
             totalCount
           )
         }
-        if (checkETag(req, res, listingETag(items))) return
         return sendResponse(res, 200).json(items)
       }
       let entries = []
@@ -175,7 +171,6 @@ router.get(
       const filteredResults = results.filter(Boolean)
       const sortedFiltered = sortContents(filteredResults, sortBy, direction)
       const responseData = sortedFiltered
-      if (checkETag(req, res, listingETag(responseData))) return
       return sendResponse(res, 200).json(responseData)
     } catch (error) {
       log.error('Error in root directory listing:', error)
@@ -282,7 +277,6 @@ router.get(
             relativePath
           )
           setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          if (checkETag(req, res, listingETag(cached.items))) return
           return sendResponse(res, 200).json(cached.items)
         }
       }
@@ -314,7 +308,6 @@ router.get(
             totalCount
           )
         }
-        if (checkETag(req, res, listingETag(items))) return
         return sendResponse(res, 200).json(items)
       }
       let entries = []
@@ -354,7 +347,6 @@ router.get(
       )
       const validContents = formattedContents.filter(Boolean)
       const sorted = sortContents(validContents, sortBy, direction)
-      if (checkETag(req, res, listingETag(sorted))) return
       return sendResponse(res, 200).json(sorted)
     } else {
       if (isImageFile(realPath) === true) {
