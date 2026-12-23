@@ -1,5 +1,4 @@
 const path = require('path')
-const log = require('../logHandler')
 const { DISALLOWED_EXTENSIONS } = /** @type {any} */ (require('../../config'))
 const { isSidecarFile } = require('./sidecar')
 
@@ -42,22 +41,9 @@ function hasAnyExtension(filename, extensions) {
   return extensions.some((ext) => normalized.endsWith(ext))
 }
 
-/** @param {string | null | undefined} param */
-function allowedQualityParams(param) {
-  const ALLOWED_PARAMS = {
-    0: 'default',
-    1: 'low',
-    2: 'medium',
-    3: 'high',
-  }
-  if (param === undefined) return undefined
-  const normalized = String(param).trim()
-  if (!normalized) return null
-  if (Object.prototype.hasOwnProperty.call(ALLOWED_PARAMS, normalized)) {
-    return normalized
-  }
-  log.warn('Invalid quality parameter:', param)
-  return null
+/** @param {number} quality */
+function isValidQuality(quality) {
+  return Number.isInteger(quality) && quality >= 1 && quality <= 100
 }
 
 /** @param {string} param */
@@ -114,6 +100,6 @@ module.exports = {
   isAudioFile,
   isSwfFile,
   isDisallowedExtension,
-  allowedQualityParams,
+  isValidQuality,
   isValidKernel,
 }

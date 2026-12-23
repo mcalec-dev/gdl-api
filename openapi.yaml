@@ -2972,15 +2972,17 @@ components:
       in: query
       name: quality
       schema:
-        type: string
-        enum: ['0', '1', '2', '3']
-      description: Image output quality preset
+        type: integer
+        minimum: 1
+        maximum: 100
+      description: Image output quality. Each format uses its own default when omitted. Any value reduces PNG images to 256 colours or fewer, and GIF output ignores it.
     FileMediaQualityAlias:
       in: query
       name: q
       schema:
-        type: string
-        enum: ['0', '1', '2', '3']
+        type: integer
+        minimum: 1
+        maximum: 100
       description: Alias for quality
     FileMediaKernel:
       in: query

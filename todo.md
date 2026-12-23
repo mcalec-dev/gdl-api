@@ -106,10 +106,6 @@
 
 from the dead code review of the heavy endpoints
 
-### fix first
-
-- `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
-
 ### unused code
 
 these are unused or have no effect, but some are still relevant and removing them could be a breaking change. confirm each one first, and search `.mjs` files too

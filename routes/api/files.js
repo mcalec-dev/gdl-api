@@ -25,7 +25,7 @@ const {
   isVideoFile,
   isAudioFile,
   isSwfFile,
-  allowedQualityParams,
+  isValidQuality,
   isValidKernel,
 } = require('../../utils/file/typeGuards.js')
 const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy.js')
@@ -383,11 +383,12 @@ router.get(
                   typeof req.query.q === 'string'
                 ? req.query.q
                 : undefined
-          const quality = allowedQualityParams(qualityParam)
-            ? typeof qualityParam === 'string'
-              ? parseFloat(qualityParam)
-              : qualityParam
-            : undefined
+          const quality =
+            qualityParam === undefined ? undefined : Number(qualityParam)
+          if (quality !== undefined && !isValidQuality(quality)) {
+            log.debug('Invalid quality parameter provided:', qualityParam)
+            return sendResponse(res, 400, 'Invalid quality parameter')
+          }
           const kernelParam = req.query.kernel
           const kernel =
             typeof kernelParam === 'string' && isValidKernel(kernelParam)
@@ -491,7 +492,7 @@ router.get(
               log.debug(
                 'No resizing needed, applying metadata to original file'
               )
-              const metadataTransformer = await applyMetadata(realPath)
+              const metadataTransformer = await applyMetadata(realPath, quality)
               if (metadataTransformer) {
                 res.type(mimeType)
                 await maybeUpsertAccessed(realPath, false)
@@ -516,7 +517,7 @@ router.get(
             }
           } else {
             log.debug('No scale parameter, applying metadata to original file')
-            const metadataTransformer = await applyMetadata(realPath)
+            const metadataTransformer = await applyMetadata(realPath, quality)
             if (metadataTransformer) {
               res.type(mimeType)
               await maybeUpsertAccessed(realPath, false)

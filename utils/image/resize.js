@@ -1,7 +1,7 @@
 const sharp = require('sharp')
 const log = require('../logHandler')
 const { MAX_PIXELS, MAX_SCALE } = /** @type {any} */ (require('../../config'))
-const { getSafeMtime } = require('./metadata')
+const { getSafeMtime, applyQuality } = require('./metadata')
 const { buildExifPayload } = require('./exif')
 const { VALID_KERNELS } = require('../file/typeGuards')
 
@@ -56,7 +56,8 @@ function resolveKernel(kernel, scale, imagePath) {
 
 /** @param {string} imagePath @param {ResizeInput} input */
 async function resizeImage(imagePath, input) {
-  let { width, height, scale, kernel, quality } = normalizeResizeOptions(input)
+  const { quality } = input
+  let { width, height, scale, kernel } = normalizeResizeOptions(input)
   if (!imagePath) {
     log.warn('Cannot resize image:', imagePath, 'no image path was provided')
     return null
@@ -74,14 +75,6 @@ async function resizeImage(imagePath, input) {
     return undefined
   }
   kernel = resolveKernel(kernel, scale, imagePath)
-  if (!quality || quality === undefined || quality === null) {
-    log.debug(
-      'Using default quality for:',
-      imagePath,
-      'no quality was provided'
-    )
-    quality = 0
-  }
   let mtime
   try {
     mtime = await getSafeMtime(imagePath)
@@ -167,7 +160,7 @@ async function resizeImage(imagePath, input) {
     transformer.withMetadata({
       exif,
     })
-    return transformer
+    return applyQuality(transformer, quality)
   } catch (error) {
     log.error('Failed to create resize transformer for:', imagePath, error)
     return null
