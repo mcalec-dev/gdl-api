@@ -1,8 +1,11 @@
 const log = require('../logHandler')
 const { toForwardSlash } = require('../pathUtils')
-const { cacheGetManyJson, cacheSetManyJson } = require('../db/bulkCache.js')
-const { redisDeletePattern } = require('../db/redisClient')
-const { REDIS_URL } = /** @type {any} */ (require('../../config'))
+const {
+  redisDeletePattern,
+  redisGetManyJson,
+  redisSetMany,
+} = require('../db/redisClient')
+const { REDIS_URL, REDIS_CACHE_TTL_SECONDS } = require('../../config')
 
 /**
  * @param {string} dirPath
@@ -57,7 +60,7 @@ async function getCachedPaginationResult(
       includeMetadata,
       origin
     )
-    const cached = await cacheGetManyJson([key])
+    const cached = await redisGetManyJson([key], REDIS_URL)
     const result = cached[key]
     if (result && Array.isArray(result.items)) {
       log.debug('Cache hit for pagination:', { dirPath, page, limit })
@@ -108,7 +111,7 @@ async function setCachedPaginationResult(
         totalCount: totalCount,
       },
     }
-    await cacheSetManyJson(cacheEntries)
+    await redisSetMany(cacheEntries, REDIS_URL, REDIS_CACHE_TTL_SECONDS)
   } catch (/** @type {any} */ error) {
     log.debug('Pagination cache write failed:', error?.message)
   }
