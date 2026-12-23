@@ -23,7 +23,7 @@ const {
   shutdownSessionStore,
 } = require('./utils/sessionStore')
 const { enforceActiveSession } = require('./utils/authUtils')
-const { allowedCorsOrigins } = require('./utils/urlUtils')
+const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
 const passport = require('./utils/passport')
@@ -87,10 +87,9 @@ async function initSwagger() {
     const basePath = basePathSegments.length
       ? `/${basePathSegments.join('/')}`
       : ''
-    const protocol = NODE_ENV === 'production' ? 'https' : 'http'
     swaggerSpec.servers = [
       {
-        url: `${protocol}://${host}${basePath}/api`,
+        url: buildUrl(siteOrigin(host, NODE_ENV), `${basePath}/api`),
         description: NODE_ENV,
       },
     ]
@@ -214,15 +213,15 @@ async function renderApp() {
     `${BASE_PATH}/sitemap.xml`,
     cacheControl('publicStatic'),
     async (req, res) => {
-      const origin = siteOrigin(String(await HOST), BASE_PATH, NODE_ENV)
-      res.type('application/xml').send(buildSitemap(origin))
+      const origin = siteOrigin(String(await HOST), NODE_ENV)
+      res.type('application/xml').send(buildSitemap(origin, BASE_PATH))
     }
   )
   app.get(
     [...new Set(['/robots.txt', `${BASE_PATH}/robots.txt`])],
     cacheControl('publicStatic'),
     async (req, res) => {
-      const origin = siteOrigin(String(await HOST), BASE_PATH, NODE_ENV)
+      const origin = siteOrigin(String(await HOST), NODE_ENV)
       res.type('text/plain').send(buildRobots(origin, BASE_PATH))
     }
   )

@@ -67,15 +67,6 @@
 
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
-- build urls with `new URL()` instead of joining strings in the backend (next):
-  - partial: `constructUrl` and `constructApiUrl` already use it, but nothing calls them yet
-  - left: add one helper in `utils/urlUtils.js` that takes the request host, and use it everywhere
-  - links: `utils/search/searchDatabase.js`, `utils/file/listing.js`, `routes/api/random.js`, and the index routes for api, admin, auth, provider, and user
-  - config: `server.js` (docs), `utils/sitemap.js`, and `utils/urlUtils.js`
-  - leave the oauth callback urls in `utils/passport.js` alone, any change there breaks logins
-  - watch for paths starting with `//` (switches host), a leading `/` (drops `BASE_PATH`), and invalid `Host` headers (throws, so fall back to `HOST`)
-  - compare the output before and after, with and without `BASE_PATH`
-
 - move types into `.d.ts` files to prepare for typescript (next):
   - partial: `utils/index.d.ts` holds the express request and session types
   - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and compare its exports with `typeGuards.js` because typescript does not

@@ -1,3 +1,5 @@
+const { buildUrl } = require('./urlUtils')
+
 const PUBLIC_PAGES = ['/', '/docs/', '/login/', '/register/']
 const NON_PUBLIC_PAGES = ['/api/', '/files/', '/admin/', '/dashboard/']
 
@@ -13,22 +15,25 @@ function escapeXml(value) {
 
 /**
  * @param {string} host
- * @param {string} basePath
  * @param {string | undefined} nodeEnv
  */
-function siteOrigin(host, basePath, nodeEnv) {
+function siteOrigin(host, nodeEnv) {
   const protocol = nodeEnv === 'production' ? 'https' : 'http'
-  return `${protocol}://${host}${basePath || ''}`
+  return `${protocol}://${host}`
 }
 
 /**
  * @param {string} origin
+ * @param {string} [basePath]
  * @param {string[]} [pages]
  * @returns {string}
  */
-function buildSitemap(origin, pages = PUBLIC_PAGES) {
+function buildSitemap(origin, basePath = '', pages = PUBLIC_PAGES) {
   const urls = pages
-    .map((page) => `  <url><loc>${escapeXml(origin + page)}</loc></url>`)
+    .map(
+      (page) =>
+        `  <url><loc>${escapeXml(buildUrl(origin, basePath + page))}</loc></url>`
+    )
     .join('\n')
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -56,7 +61,7 @@ function buildRobots(
     ...allowed.map((page) => `Allow: ${basePath}${page}`),
     ...disallowed.map((page) => `Disallow: ${basePath}${page}`),
     '',
-    `Sitemap: ${origin}/sitemap.xml`,
+    `Sitemap: ${buildUrl(origin, `${basePath}/sitemap.xml`)}`,
     '',
   ].join('\n')
 }
