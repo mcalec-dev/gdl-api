@@ -89,6 +89,40 @@
     - partial: `package.json` requires node 24 or newer
     - left: confirm that it is enough for SEA
 
+## standards compliance
+
+from the iso/rfc review. the page csp, bearer tokens, and the two plain text errors are already listed in this file
+
+### fix first
+
+- session cookie on cacheable responses (RFC 9111):
+  - logged in users get their session cookie with static files, which are `no-cache` but not `private`, so a shared cache could give it to someone else
+  - serve static files before the session middleware in `server.js`, or mark them `private`
+  - `/api` and `/sitemap.xml` are `public` and also send the cookie
+  - html pages send no `Cache-Control`, use `private, no-cache`
+- `If-Match` and `If-None-Match` are ignored when editing pools, announcements, and colors, so edits can overwrite each other (RFC 9110, mandatory)
+- login says "User not found", "No password set for this account", or "Invalid password", which reveals which accounts exist. use one message, ideally with a 401
+- accessibility (ISO/IEC 40500, WCAG 2.2):
+  - add labels to the three buttons in `views/random.ejs` and the severity select in `views/admin.ejs`
+  - fix the low contrast docs button and the two links marked only by color on the home page
+  - test with a keyboard and screen reader, only an automated scan was done and it skipped `/docs/`
+
+### smaller gaps
+
+- `PUT` does partial updates for pools, announcements, and colors, that should be `PATCH` (breaking change if `PUT` is removed)
+- `DELETE /pool/:uuid/files` relies on a request body, which proxies may drop (breaking change)
+- register returns 204 and upload returns 200, both should be 201 (breaking change)
+- wrong methods on page routes return 404 instead of 405 with `Allow`, and `/404/` returns 200
+- `OPTIONS` sends no `Allow` header and returns 204 for unknown urls
+- add `exposedHeaders` to cors so other sites can read `Link`, the paging headers, `RateLimit-*`, and `Retry-After`
+- errors sent before helmet runs have no `nosniff` and show `X-Powered-By` (seen on 413, bad json and 429 are likely the same)
+- use PKCE for the oauth logins (RFC 9700), github supports it, check discord first
+- media types: `.m4a` should be `audio/mp4`, `.mka` `audio/matroska`, and `.yaml` `application/yaml`
+- text files are always labelled utf-8, even when they use another encoding
+- a 415 for an unknown `Content-Encoding` should list the supported ones in `Accept-Encoding`
+- the `send` package accepts weak `If-Range` tags (RFC 9110, mandatory), low impact since clients may not send them
+- `RateLimit-*` headers follow an old draft, wait for the final RFC
+
 ## code cleanup
 
 from the dead code review of the heavy endpoints
