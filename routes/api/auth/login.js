@@ -16,6 +16,9 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     log.info('User already logged in:', /** @type {any} */ (req.user)?.username)
     return sendResponse.error(res, 403, 'Already logged in')
   }
+  if (!req.body) {
+    return sendResponse.error(res, 415, 'Request body must be JSON')
+  }
   const { username, email, password } = req.body
   if ((!username && !email) || !password) {
     log.warn('Username/email or password was not provided')

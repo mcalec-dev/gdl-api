@@ -57,6 +57,9 @@ router.put(
       const currentUser = /** @type {AuthenticatedUser} */ (
         /** @type {unknown} */ (req.user)
       )
+      if (!req.body) {
+        return sendResponse.error(res, 415, 'Request body must be JSON')
+      }
       const { lightness, enabled } = req.body
       if (
         lightness !== undefined &&

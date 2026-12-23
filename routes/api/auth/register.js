@@ -12,6 +12,9 @@ const {
 const { cacheControl } = require('../../../utils/cacheControl')
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
+  if (!req.body) {
+    return sendResponse.error(res, 415, 'Request body must be JSON')
+  }
   const { username, email, password } = req.body
   if (!username || !password) {
     log.debug('Username or password not provided')
