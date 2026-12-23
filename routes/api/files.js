@@ -73,16 +73,14 @@ router.get(
     try {
       const normalizedDir = path.resolve(BASE_DIR)
       const { sortBy, direction } = parseSortQuery(req.query)
-      const limitRaw = parseInt(
-        typeof req.query.limit === 'string' ? req.query.limit : '',
-        10
-      )
+      // the api spec check turns these into numbers, but only on documented urls
+      const limitRaw = parseInt(String(req.query.limit || ''), 10)
       /** @type {boolean} */
       const hasPagination = !isNaN(limitRaw) && limitRaw > 0
       /** @type {number | 0} */
       const limit = hasPagination ? Math.min(limitRaw, PAGINATION_LIMIT) : 0
       const pageRaw = hasPagination
-        ? parseInt(typeof req.query.page === 'string' ? req.query.page : '', 10)
+        ? parseInt(String(req.query.page || ''), 10)
         : 1
       const page =
         hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
@@ -247,16 +245,13 @@ router.get(
       }
       await upsertAccessedItem(realPath)
       const { sortBy, direction } = parseSortQuery(req.query)
-      const limitRawDir = parseInt(
-        typeof req.query.limit === 'string' ? req.query.limit : '',
-        10
-      )
+      const limitRawDir = parseInt(String(req.query.limit || ''), 10)
       const hasPagination = !isNaN(limitRawDir) && limitRawDir > 0
       const limit = hasPagination
         ? Math.min(limitRawDir, PAGINATION_LIMIT)
         : PAGINATION_LIMIT
       const pageRaw = hasPagination
-        ? parseInt(typeof req.query.page === 'string' ? req.query.page : '', 10)
+        ? parseInt(String(req.query.page || ''), 10)
         : 1
       const page =
         hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
