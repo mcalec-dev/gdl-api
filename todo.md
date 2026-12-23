@@ -47,8 +47,6 @@
   - evaluate `negotiator` only if lower-level negotiation is needed
   - follow the IANA media type registry and RFC 6838 registration rules
 
-- start without redis when `REDIS_URL` is set but redis is offline: the connection retries forever, so the server never starts and never falls back to mongodb
-
 - validate every api url against `openapi.yaml`:
   - most paths are documented with a trailing slash, so `/api/auth/login/` is validated but `/api/auth/login` is not
   - documenting them without it covers both, but requests that are ignored today would get a 400 or 415 (breaking change)
