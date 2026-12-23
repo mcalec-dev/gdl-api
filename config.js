@@ -169,21 +169,6 @@ function parseNodeEnv(value) {
 }
 
 /**
- * @param {string | undefined} value
- * @returns {boolean}
- */
-function parseUpsertOnAccess(value) {
-  if (!value?.trim()) return false
-  try {
-    return parseBooleanEnv(value)
-  } catch {
-    throw new Error(
-      `UPSERT_ON_ACCESS must be true or false, got "${value}". The values file, dir, and all were removed in 0.9.0, use true instead`
-    )
-  }
-}
-
-/**
  * @param {unknown} baseDirPath
  * @returns {string}
  */
@@ -340,7 +325,7 @@ const schema = {
   },
   UPSERT_ON_ACCESS: {
     env: 'UPSERT_ON_ACCESS',
-    parse: parseUpsertOnAccess,
+    parse: parseBooleanEnv,
     type: 'boolean',
   },
   OAUTH_PROVIDERS: {
