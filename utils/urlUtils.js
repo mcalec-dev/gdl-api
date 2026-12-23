@@ -14,7 +14,7 @@ function getBasePath() {
   return typeof config.BASE_PATH === 'string' ? config.BASE_PATH : ''
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req */
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req */
 function getProtocol(req) {
   return typeof req?.protocol === 'string' ? req.protocol : 'https'
 }
@@ -29,20 +29,24 @@ function decodeWithPlus(value, decoder) {
   return decoder(value.replace(/\+/g, ' '))
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req */
+/**
+ * Express only uses X-Forwarded-Host for `req.host` when the proxy is trusted.
+ *
+ * @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req
+ */
 async function resolveHost(req) {
-  const host = typeof req?.headers?.host === 'string' ? req.headers.host : ''
+  const host = req?.host || req?.headers?.host
   if (host) return host
   return Promise.resolve(config.HOST)
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req */
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req */
 async function getRequestOrigin(req) {
   const host = await resolveHost(req)
   return `${getProtocol(req)}://${host}`
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string } | undefined} req @param {string} suffix */
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string } | undefined} req @param {string} suffix */
 async function buildReqUrl(req, suffix = '') {
   return `${await getRequestOrigin(req)}${getBasePath()}${suffix}`
 }
@@ -100,12 +104,12 @@ async function constructApiUrl(path) {
   return url.toString()
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string }} req */
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string }} req */
 async function getApiUrl(req) {
   return buildReqUrl(req, '/api')
 }
 
-/** @param {{ headers?: { host?: string }, protocol?: string }} req */
+/** @param {{ headers?: { host?: string }, host?: string, protocol?: string }} req */
 async function getHostUrl(req) {
   return buildReqUrl(req)
 }
