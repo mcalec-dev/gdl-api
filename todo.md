@@ -22,13 +22,13 @@
 - allow videos to be converted into gif format via `?gif=true` query param on `/files` endpoint
   - partial: `?gif=true` works for images only
   - left: video to gif through ffmpeg
-- regression tests and tests in general
+- regression tests and tests in general (v0.9.1 or later)
 
 - public folder can be its own docker volume/folder
 
 ## tasks
 
-- configurable fonts in the frontend settings:
+- configurable fonts in the frontend settings (v0.9.1):
   - offer the fonts already in `public/font` (Lexend, Montserrat, Open Sans, Roboto) plus the system font
   - keep the system font as the default so the site looks the same until a user picks one
   - add `font` to `Settings`, `FALLBACK_DEFAULTS`, and `public/json/default.json`
@@ -58,7 +58,7 @@
   - partial: frontend `innerHTML` values are escaped, and word documents, html, and svg files are sandboxed with CSP
   - left: evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
 
-- MIME handling:
+- MIME handling (v0.9.1 or later, with the tests and admin routes):
   - partial: files are served with their detected type and `nosniff`
   - left: svgs scanned before the xml header fix keep `application/xml` in the database, which listings and `/download` use
   - `forceRescan` in `tasks/sync.mjs` would refresh them, but nothing can turn it on yet
@@ -67,19 +67,24 @@
 
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
-- build urls with `new URL()` instead of joining strings in the backend:
+- build urls with `new URL()` instead of joining strings in the backend (next):
   - partial: `constructUrl` and `constructApiUrl` already use it, but nothing calls them yet
   - left: add one helper in `utils/urlUtils.js` that takes the request host, and use it everywhere
   - links: `utils/search/searchDatabase.js`, `utils/file/listing.js`, `routes/api/random.js`, and the index routes for api, admin, auth, provider, and user
-  - config: `server.js` (docs), `utils/sitemap.js`, `utils/passport.js`, and `utils/urlUtils.js`
-  - watch for paths starting with `//` (switches host), a leading `/` (drops `BASE_PATH`), and invalid `Host` headers (throws)
-  - compare the output before and after, with and without `BASE_PATH`, and keep the oauth callback urls identical
+  - config: `server.js` (docs), `utils/sitemap.js`, and `utils/urlUtils.js`
+  - leave the oauth callback urls in `utils/passport.js` alone, any change there breaks logins
+  - watch for paths starting with `//` (switches host), a leading `/` (drops `BASE_PATH`), and invalid `Host` headers (throws, so fall back to `HOST`)
+  - compare the output before and after, with and without `BASE_PATH`
 
-- move types into `.d.ts` files to prepare for typescript:
+- move types into `.d.ts` files to prepare for typescript (next):
   - partial: `utils/index.d.ts` holds the express request and session types
-  - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and keep it in step with `typeGuards.js`
+  - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and compare its exports with `typeGuards.js` because typescript does not
   - move typedefs out of `config.js`, the endpoints (`auth/provider.js`, `user/color.js`, `user/dashboard.js`), and the helpers in `utils/`
   - merge duplicates: `AuthenticatedUser` (3 versions), `UserColorObject` (2), and `ResizeInput` (2 different shapes)
+
+- make `UPSERT_ON_ACCESS=dir` update folders when they are opened (next):
+  - `dir` does nothing today, and `all` only updates files, because only file requests trigger it
+  - drop the `type` field from the folder update first, folders do not have it so every open would write to the database and clear the listing cache
 
 - date and time handling:
   - retain native `Date` and `ms` for existing functionality
@@ -132,12 +137,11 @@ these are unused or have no effect, but some are still relevant and removing the
 
 ### merge duplicates
 
-- root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win)
+- root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win, after the tests)
 - the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
-- the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js`
+- the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js` (later version, needs a real oauth login to test)
 
-### decide
+### planned
 
-- admin: 13 routes only return 501, and `topTags` and `flags` are always empty or 0 even though the dashboard shows them
-- GridFS: uploads are stored but nothing reads them back. `downloadFile`, `getFileInfo`, `deleteFile`, `listFiles`, and `fileExists` are unused, keep them if uploads will be served
-- `UPSERT_ON_ACCESS=dir` does nothing because only file requests trigger it
+- admin (v0.9.1 or later, with the tests): 13 routes only return 501, and `topTags` and `flags` are always empty or 0 even though the dashboard shows them
+- GridFS (v0.10.0, breaking change): save uploads as normal files or serve them, today they are stored but nothing reads them back. `downloadFile`, `getFileInfo`, `deleteFile`, `listFiles`, and `fileExists` are unused, keep them if uploads will be served
