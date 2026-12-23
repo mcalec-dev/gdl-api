@@ -26,6 +26,22 @@ root/              # defined with `BASE_DIR`
 
 an example dotenv file is in `.env.example`
 
+## Breaking changes
+
+### 0.9.0
+
+`UPSERT_ON_ACCESS` is now a boolean. The server does not start with the old values `file`, `dir`, or `all`.
+
+| Old value | New value | What changes |
+| --- | --- | --- |
+| `file` | `true` | folders are updated when opened too |
+| `dir` | `true` | files are updated when opened too, and folders now update (`dir` did nothing before) |
+| `all` | `true` | folders now update (only files did before) |
+| `true` | `true` | folders now update (only files did before) |
+| `false` or not set | no change | nothing is updated when opened |
+
+Updating only files or only folders is no longer possible. To upgrade, set `UPSERT_ON_ACCESS=true` in `.env`, or `false` to turn it off.
+
 ## Development checks
 
 Requires Node.js 24 or newer.

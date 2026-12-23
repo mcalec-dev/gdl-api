@@ -82,10 +82,6 @@
   - move typedefs out of `config.js`, the endpoints (`auth/provider.js`, `user/color.js`, `user/dashboard.js`), and the helpers in `utils/`
   - merge duplicates: `AuthenticatedUser` (3 versions), `UserColorObject` (2), and `ResizeInput` (2 different shapes)
 
-- make `UPSERT_ON_ACCESS=dir` update folders when they are opened (next):
-  - `dir` does nothing today, and `all` only updates files, because only file requests trigger it
-  - drop the `type` field from the folder update first, folders do not have it so every open would write to the database and clear the listing cache
-
 - date and time handling:
   - retain native `Date` and `ms` for existing functionality
   - evaluate `luxon`/`date-fns`/`moment` if timezone-aware parsing, conversion, or formatting becomes necessary

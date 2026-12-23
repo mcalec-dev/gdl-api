@@ -387,14 +387,9 @@ async function upsertAccessedItem(realPath) {
   }
 }
 
-/**
- * @param {string} realPath
- * @param {boolean} [isDirectory]
- */
-async function maybeUpsertAccessed(realPath, isDirectory = false) {
-  if (UPSERT_ON_ACCESS === 'false') return
-  if (UPSERT_ON_ACCESS === 'file' && isDirectory) return
-  if (UPSERT_ON_ACCESS === 'dir' && !isDirectory) return
+/** @param {string} realPath */
+async function maybeUpsertAccessed(realPath) {
+  if (!UPSERT_ON_ACCESS) return
   try {
     await upsertAccessedItem(realPath)
   } catch (err) {

@@ -250,6 +250,7 @@ router.get(
       if (!req.user) {
         return sendResponse(res, 401, 'Unauthorized')
       }
+      await maybeUpsertAccessed(realPath)
       const { sortBy, direction } = parseSortQuery(req.query)
       const limitRawDir = parseInt(
         typeof req.query.limit === 'string' ? req.query.limit : '',
@@ -434,7 +435,7 @@ router.get(
           }
           if (rawParam) {
             log.debug('Returning raw file without modifications')
-            await maybeUpsertAccessed(realPath, false)
+            await maybeUpsertAccessed(realPath)
             return await sendStoredFile(res, realPath)
           }
           if (
@@ -443,7 +444,7 @@ router.get(
             !quality &&
             !shouldConvertToGif
           ) {
-            await maybeUpsertAccessed(realPath, false)
+            await maybeUpsertAccessed(realPath)
             return await sendStoredFile(res, realPath)
           }
           /** @type {import('../../utils/image/resize').ResizeInput} */
@@ -469,7 +470,7 @@ router.get(
               'Cache-Control': 'no-cache',
               'X-Content-Type-Options': 'nosniff',
             })
-            await maybeUpsertAccessed(realPath, false)
+            await maybeUpsertAccessed(realPath)
             return sendImageStream(
               res,
               convertedTransformer,
@@ -495,20 +496,20 @@ router.get(
               const metadataTransformer = await applyMetadata(realPath, quality)
               if (metadataTransformer) {
                 res.type(mimeType)
-                await maybeUpsertAccessed(realPath, false)
+                await maybeUpsertAccessed(realPath)
                 return sendImageStream(
                   res,
                   metadataTransformer,
                   'Failed to process image'
                 )
               } else {
-                await maybeUpsertAccessed(realPath, false)
+                await maybeUpsertAccessed(realPath)
                 return await sendStoredFile(res, realPath)
               }
             }
             if (transformer) {
               res.type(mimeType)
-              await maybeUpsertAccessed(realPath, false)
+              await maybeUpsertAccessed(realPath)
               return sendImageStream(res, transformer, 'Failed to resize image')
             }
             if (transformer === null) {
@@ -520,14 +521,14 @@ router.get(
             const metadataTransformer = await applyMetadata(realPath, quality)
             if (metadataTransformer) {
               res.type(mimeType)
-              await maybeUpsertAccessed(realPath, false)
+              await maybeUpsertAccessed(realPath)
               return sendImageStream(
                 res,
                 metadataTransformer,
                 'Failed to process image'
               )
             } else {
-              await maybeUpsertAccessed(realPath, false)
+              await maybeUpsertAccessed(realPath)
               return await sendStoredFile(res, realPath)
             }
           }
@@ -565,11 +566,11 @@ router.get(
           ) {
             return sendResponse(res, 501, 'Audio transcoding is disabled')
           }
-          await maybeUpsertAccessed(realPath, false)
+          await maybeUpsertAccessed(realPath)
           return streamTranscodedMedia(req, res, realPath, transcodeOptions)
         } else {
           log.debug('Sending ', realPath, 'without transcoding')
-          await maybeUpsertAccessed(realPath, false)
+          await maybeUpsertAccessed(realPath)
           return await sendStoredFile(res, realPath)
         }
       }
@@ -578,7 +579,7 @@ router.get(
           const result = await require('mammoth').convertToHtml({
             path: realPath,
           })
-          await maybeUpsertAccessed(realPath, false)
+          await maybeUpsertAccessed(realPath)
           res.type('text/html; charset=utf-8')
           res.set('X-Content-Type-Options', 'nosniff')
           res.set(
@@ -599,7 +600,7 @@ router.get(
         return sendResponse(res, 501, 'SWF file handling not implemented')
       }
       try {
-        await maybeUpsertAccessed(realPath, false)
+        await maybeUpsertAccessed(realPath)
         return await sendStoredFile(res, realPath)
       } catch (error) {
         log.error('Error in sending file:', error)

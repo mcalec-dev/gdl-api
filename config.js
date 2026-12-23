@@ -177,19 +177,18 @@ function parseNodeEnv(value) {
 }
 
 /**
- * @param {unknown} value
- * @returns {'false' | 'file' | 'dir' | 'all'}
+ * @param {string | undefined} value
+ * @returns {boolean}
  */
 function parseUpsertOnAccess(value) {
-  if (value === undefined || value === null || String(value).trim() === '') {
-    return 'false'
+  if (!value?.trim()) return false
+  try {
+    return parseBooleanEnv(value)
+  } catch {
+    throw new Error(
+      `UPSERT_ON_ACCESS must be true or false, got "${value}". The values file, dir, and all were removed in 0.9.0, use true instead`
+    )
   }
-  const normalized = String(value).trim().toLowerCase()
-  if (normalized === 'true') return 'all'
-  if (['false', 'file', 'dir', 'all'].includes(normalized)) {
-    return /** @type {'false' | 'file' | 'dir' | 'all'} */ (normalized)
-  }
-  throw new Error('UPSERT_ON_ACCESS must be one of: false, file, dir, all')
 }
 
 /**
@@ -350,7 +349,7 @@ const schema = {
   UPSERT_ON_ACCESS: {
     env: 'UPSERT_ON_ACCESS',
     parse: parseUpsertOnAccess,
-    type: 'string',
+    type: 'boolean',
   },
   OAUTH_PROVIDERS: {
     env: 'OAUTH_PROVIDERS',
