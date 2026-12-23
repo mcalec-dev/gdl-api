@@ -5,6 +5,8 @@
 - search autocomplete for frontend
 - implement google oauth
 - configurable grid layout for frontend files
+  - partial: the container width can be changed in the settings
+  - left: grid column and row size, both are fixed at 200px in `public/js/files.js`
 - typescript rewrite (planned for 1.0.0)
 - replace the separate `:uuid` endpoint with model specific uuid endpoints that return the related database entry ex. `/files/:uuid` or `/directories/:uuid`
 - add persistent "Last Accessed" and "Last Scanned" timestamps to file and directory models, update them from access and scan workflows, and use them for cleanup/management
@@ -66,13 +68,15 @@
 - use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
 
 - build urls with `new URL()` instead of joining strings in the backend:
-  - add one helper in `utils/urlUtils.js` and use it everywhere
+  - partial: `constructUrl` and `constructApiUrl` already use it, but nothing calls them yet
+  - left: add one helper in `utils/urlUtils.js` that takes the request host, and use it everywhere
   - links: `utils/search/searchDatabase.js`, `utils/file/listing.js`, `routes/api/random.js`, and the index routes for api, admin, auth, provider, and user
   - config: `server.js` (docs), `utils/sitemap.js`, `utils/passport.js`, and `utils/urlUtils.js`
   - watch for paths starting with `//` (switches host), a leading `/` (drops `BASE_PATH`), and invalid `Host` headers (throws)
   - compare the output before and after, with and without `BASE_PATH`, and keep the oauth callback urls identical
 
 - move types into `.d.ts` files to prepare for typescript:
+  - partial: `utils/index.d.ts` holds the express request and session types
   - add `utils/file/typeGuards.d.ts` with real type guards like `param is Kernel`, and keep it in step with `typeGuards.js`
   - move typedefs out of `config.js`, the endpoints (`auth/provider.js`, `user/color.js`, `user/dashboard.js`), and the helpers in `utils/`
   - merge duplicates: `AuthenticatedUser` (3 versions), `UserColorObject` (2), and `ResizeInput` (2 different shapes)
@@ -95,23 +99,25 @@
   - evaluate `@vercel/ncc` or Rolldown for backend bundling
   - test native addon compatibility and external asset handling
   - determine the minimum supported Node.js version for distribution
+    - partial: `package.json` requires node 24 or newer
+    - left: confirm that it is enough for SEA
 
 ## code cleanup
 
-from the dead code review of the heavy endpoints. items marked (from reading) were not tested
+from the dead code review of the heavy endpoints
 
 ### fix first
 
 - `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
-- uploads (from reading):
-  - nothing reads files back out of GridFS
 
-### safe to delete
+### unused code
+
+these are unused or have no effect, but some are still relevant and removing them could be a breaking change. confirm each one first, and search `.mjs` files too
 
 - `routes/api/files.js`:
   - the `!req.user` check in the root listing, `requireRole` already covers it
   - the `PAGINATION_LIMIT` fallback for folder listings without pagination
-  - `shouldFetchMetadata`, it only splits the cache, and `meta`/`includeMetadata` in the docs
+  - `shouldFetchMetadata`, it only splits the cache, and `meta`/`includeMetadata` in the docs (api clients that send them would get a 400)
 - `utils/video/convert.js`: `shouldConvertVideo`, `shouldConvertAudio`, `getExtension`, the `extension` fields, `codecAliasMap`, and the last audio fallback
 - `utils/image/convert.js`: every format except gif, plus `w` and `h`
 - `utils/image/resize.js`: the width/height paths and `normalizeResizeOptions`
@@ -121,7 +127,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 - `utils/authUtils.js`: `requireAnyRole` and `requireAuth`
 - `utils/file/listing.js`: the `isRoot` option and the second `DISALLOWED_DIRS` check
   - keep the `DISALLOWED_FILES` check, it catches dotfiles
-- `utils/file/upsert.js`: the `isDirectory` option in `deleteEntry`
 - cache clears for keys nothing writes: `pool:<uuid>:true` and `files:`
 - small ones:
   - the second `currentUser.oauth` check when unlinking in `routes/api/auth/provider.js`
@@ -133,7 +138,6 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 
 - root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win)
 - the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
-- the file uuid lookup in `routes/api/pool.js`, it appears four times
 - the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js`
 - the kernel list in `utils/file/typeGuards.js` and `utils/image/resize.js`
 - `routes/api/uuid.js` queries both files and directories when only one is needed
@@ -141,5 +145,5 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 ### decide
 
 - admin: 13 routes only return 501, and `topTags` and `flags` are always empty or 0 even though the dashboard shows them
-- GridFS: `downloadFile`, `getFileInfo`, `deleteFile`, `listFiles`, and `fileExists` are unused, keep them if uploads will be served
+- GridFS: uploads are stored but nothing reads them back. `downloadFile`, `getFileInfo`, `deleteFile`, `listFiles`, and `fileExists` are unused, keep them if uploads will be served
 - `UPSERT_ON_ACCESS=dir` does nothing because only file requests trigger it
