@@ -96,9 +96,8 @@ from the dead code review of the heavy endpoints. items marked (from reading) we
 
 - `quality` and `q` do nothing on `/files`: values 1 to 3 give identical pixels for resize and gif, so make them work or remove them
 - files two or more folders below the author skip the openapi checks:
-  - `?scale=abc` alone returns 200
-  - `?kernel=Cubic&scale=50&gif=true` returns 500
-- `?scale=-50` returns 500 and should be 400
+  - partial: the route checks `scale` and `kernel` itself
+  - left: the other query params are still unchecked there
 - `.doc` files go to `mammoth`, which only reads `.docx`, so they return 500
 - search (from reading):
   - directories are labelled `file` because the label depends on `collection`, which directories also have

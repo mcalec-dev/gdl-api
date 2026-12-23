@@ -381,7 +381,9 @@ router.get(
           const kernelParam = req.query.kernel
           const kernel =
             typeof kernelParam === 'string' && isValidKernel(kernelParam)
-              ? /** @type {keyof import('sharp').KernelEnum} */ (kernelParam)
+              ? /** @type {keyof import('sharp').KernelEnum} */ (
+                  kernelParam.toLowerCase()
+                )
               : undefined
           const scaleParam =
             typeof req.query.scale === 'number' ||
@@ -391,7 +393,19 @@ router.get(
                   typeof req.query.x === 'string'
                 ? req.query.x
                 : undefined
-          const scale = parseFloat(scaleParam ?? '')
+          const scale =
+            scaleParam === undefined || scaleParam === ''
+              ? NaN
+              : Number(scaleParam)
+          // openapi only checks files directly below the author, so check here too
+          if (!kernel && kernelParam) {
+            log.debug('Invalid kernel parameter provided:', kernelParam)
+            return sendResponse(res, 400, 'Invalid kernel parameter')
+          }
+          if (scaleParam && (!Number.isFinite(scale) || scale < 0)) {
+            log.debug('Invalid scale parameter provided:', scaleParam)
+            return sendResponse(res, 400, 'Invalid scale parameter')
+          }
           const rawParam = req.query.raw === 'true' || req.query.raw === ''
           if (rawParam && (scale || kernel || shouldConvertToGif)) {
             log.debug(
@@ -419,14 +433,6 @@ router.get(
           }
           /** @type {import('../../utils/image/resize').ResizeInput} */
           let resizeOptions = {}
-          if (!kernel && req.query.kernel) {
-            log.debug('Invalid kernel parameter provided:', req.query.kernel)
-            return sendResponse(res, 400, 'Invalid kernel parameter')
-          }
-          if (!scale && scaleParam) {
-            log.debug('Invalid scale parameter provided:', scaleParam)
-            return sendResponse(res, 400, 'Invalid scale parameter')
-          }
           if (shouldConvertToGif) {
             log.debug('Converting image to gif')
             const convertedTransformer = await convertImage(realPath, 'gif', {
