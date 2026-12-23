@@ -58,17 +58,28 @@
   - implement token expiration, scopes, and revocation
   - add `bearerAuth` to the OpenAPI security schemes while retaining `cookieAuth`
 
-- HTML sanitization:
-  - partial: frontend `innerHTML` values are escaped, and word documents, html, and svg files are sandboxed with CSP
-  - left: evaluate `sanitize-html`/`DOMPurify`/`xss` for client and server-side sanitization of untrusted HTML content
+- content security policy for the site pages, today they only send an empty report-only header:
+  - remove `lucide@latest` (unpkg) from `views/partials/head.ejs`, every page loads it and nothing uses it
+  - host `oneko.js` with the site instead of loading it from sleepie.uk
+  - use nonces for the inline scripts in `head.ejs`, replace the `onclick` in `modal.ejs`, and allow turnstile and umami
+  - make the umami address and website id a setting, other installs report to the same umami today
+  - no sanitizer is needed, all text is escaped. use `dompurify` if announcements ever allow html or markdown
 
 - MIME handling (v0.9.1 or later, with the tests and admin routes):
   - partial: files are served with their detected type and `nosniff`
   - left: svgs scanned before the xml header fix keep `application/xml` in the database, which listings and `/download` use
   - `forceRescan` in `tasks/sync.mjs` would refresh them, but nothing can turn it on yet
 
-- frontend:
-  - evaluate Chart.js for dashboard and statistics visualizations
+- frontend bugs:
+  - the statistics page never shows its content since v0.8.3, `stats.js` sets `hidden` but `stats.ejs` hides it with `display: none`
+  - errors on the statistics and dashboard pages stay invisible for the same reason
+  - icons in announcements ex. `:home:` show up as svg code, `announcements.js` escapes them after adding them
+
+- frontend packages:
+  - Chart.js for file count and size over time, only loaded on the statistics page (60 KB)
+    - first: fix the statistics page and keep one snapshot per day, `persistStatsSnapshot()` overwrites the only one
+    - the tables already show the share of each file type and collection
+  - `js-cookie` instead of `getCookie()` and `setCookie()` in `storage.js` (0.7 KB), it can read the settings that are already saved
 
 - investigate Node.js single executable applications (SEA) for backend distribution:
   - evaluate Node.js built-in SEA support
