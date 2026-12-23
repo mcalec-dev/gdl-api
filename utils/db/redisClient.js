@@ -1,31 +1,49 @@
+const { setTimeout: sleep } = require('timers/promises')
 const { createClient } = require('redis')
 const log = require('../logHandler')
 
 /** @import { RedisClient } from '../types' */
 
+// how long the server waits for redis before it starts with mongodb only
+const CONNECT_WAIT_MS = 5000
+
 /** @type {RedisClient | null} */
 let redisClient = null
-/** @type {Promise<RedisClient | null> | null} */
+/** @type {Promise<unknown> | null} */
 let connectPromise = null
+
+/** @param {string} redisUrl */
+function createRedisClient(redisUrl) {
+  /** @type {RedisClient} */
+  const client = createClient({ url: redisUrl })
+  let lastError = ''
+  client.on('error', (/** @type {any} */ error) => {
+    const message = error?.message || error?.code || 'unknown error'
+    // the client retries every two seconds, so log the same error once
+    if (message === lastError) return
+    lastError = message
+    log.warn('Redis client error, falling back to MongoDB:', message)
+  })
+  client.on('ready', () => {
+    lastError = ''
+    log.info('Redis connected')
+  })
+  return client
+}
 
 /** @param {string | null | undefined} redisUrl */
 async function ensureRedisClient(redisUrl) {
   try {
     if (!redisUrl) return null
-    if (!redisClient) {
-      redisClient = createClient({ url: redisUrl })
-      redisClient.on('error', (/** @type {any} */ error) => {
-        log.warn('Redis client error, falling back to MongoDB:', error?.message)
-      })
-    }
-    if (redisClient.isReady) {
-      return redisClient
-    }
-    if (!connectPromise) {
-      connectPromise = redisClient.connect().catch(() => null)
+    redisClient ??= createRedisClient(redisUrl)
+    if (!redisClient.isOpen) {
+      // connect() retries until it works, so only wait a while for it
+      connectPromise = Promise.race([
+        redisClient.connect(),
+        sleep(CONNECT_WAIT_MS, undefined, { ref: false }),
+      ]).catch(() => undefined)
     }
     await connectPromise
-    connectPromise = null
     return redisClient?.isReady ? redisClient : null
   } catch (/** @type {any} */ error) {
     log.warn(
@@ -45,17 +63,9 @@ async function closeRedisClient() {
     return
   }
   try {
-    if (client.isOpen && typeof client.quit === 'function') {
-      await client.quit()
-      return
-    }
-    if (typeof client.destroy === 'function') {
-      client.destroy()
-      return
-    }
-    if (typeof client.disconnect === 'function') {
-      client.disconnect()
-    }
+    // quit() waits for an answer, which never comes while redis is offline
+    if (client.isReady) await client.quit()
+    else client.destroy()
   } catch (/** @type {any} */ error) {
     log.warn('Redis client shutdown failed:', error?.message)
   }
