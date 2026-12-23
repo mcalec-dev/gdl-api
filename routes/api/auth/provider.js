@@ -13,23 +13,7 @@ const {
   consumeOAuthState,
 } = require('../../../utils/authUtils')
 
-/**
- * @typedef {object} OAuthAccount
- * @property {string} [id]
- * @property {string} [username]
- * @property {string} [email]
- * @property {string} [avatar]
- */
-
-/**
- * @typedef {object} AuthenticatedUser
- * @property {string} [uuid]
- * @property {string} id
- * @property {string} username
- * @property {string} [password]
- * @property {Record<string, OAuthAccount | undefined>} [oauth]
- * @property {() => Promise<unknown>} save
- */
+/** @import { AuthenticatedUser } from '../../../utils/types' */
 
 /** @param {unknown} provider @returns {provider is string} */
 function isAllowedProvider(provider) {

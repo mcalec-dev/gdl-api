@@ -1,12 +1,7 @@
 const { hash: h64 } = require('@intrnl/xxhash64')
 const log = require('./logHandler')
 
-/**
- * @typedef {object} UserColorObject
- * @property {number|null} [hue]
- * @property {number|null} [lightness]
- * @property {boolean|null} [enabled]
- */
+/** @import { UserColorObject } from './types' */
 
 /**
  * @param {string} id

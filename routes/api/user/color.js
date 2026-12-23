@@ -7,18 +7,7 @@ const { getUserColor, updateColor } = require('../../../utils/colorUtils')
 const cache = require('../../../utils/cache')
 const { cacheControl } = require('../../../utils/cacheControl')
 
-/**
- * @typedef {object} AuthenticatedUser
- * @property {string} uuid
- * @property {string} username
- */
-
-/**
- * @typedef {object} UserColorObject
- * @property {number|null} [hue]
- * @property {number|null} [lightness]
- * @property {boolean|null} [enabled]
- */
+/** @import { AuthenticatedUser } from '../../../utils/types' */
 
 router.get(
   '/',
