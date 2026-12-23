@@ -47,6 +47,12 @@
   - evaluate `negotiator` only if lower-level negotiation is needed
   - follow the IANA media type registry and RFC 6838 registration rules
 
+- start without redis when `REDIS_URL` is set but redis is offline: the connection retries forever, so the server never starts and never falls back to mongodb
+
+- validate every api url against `openapi.yaml`:
+  - most paths are documented with a trailing slash, so `/api/auth/login/` is validated but `/api/auth/login` is not
+  - documenting them without it covers both, but requests that are ignored today would get a 400 or 415 (breaking change)
+
 - implement optional Bearer token authentication for API clients:
   - follow RFC 6750 for Authorization header handling
   - evaluate opaque API tokens versus JWTs
@@ -63,22 +69,8 @@
   - left: svgs scanned before the xml header fix keep `application/xml` in the database, which listings and `/download` use
   - `forceRescan` in `tasks/sync.mjs` would refresh them, but nothing can turn it on yet
 
-- use `ipaddr.js` for IPv4/IPv6 parsing, normalization, CIDR handling, and RFC 5952 formatting
-
-- use `tough-cookie` for RFC 6265 cookie parsing, serialization, and validation
-
-- date and time handling:
-  - retain native `Date` and `ms` for existing functionality
-  - evaluate `luxon`/`date-fns`/`moment` if timezone-aware parsing, conversion, or formatting becomes necessary
-
 - frontend:
   - evaluate Chart.js for dashboard and statistics visualizations
-
-- replace `validator` with `@haraka/email-address`/`email-addresses` for email address syntax handling:
-  - evaluate RFC 5321 SMTP envelope address validation
-  - support RFC 5322 and RFC 6531 address formats where appropriate
-  - add tests for quoted local-parts, internationalized addresses, and invalid formats
-  - retain email ownership verification; syntax validation does not establish deliverability
 
 - investigate Node.js single executable applications (SEA) for backend distribution:
   - evaluate Node.js built-in SEA support
@@ -121,6 +113,7 @@ these are unused or have no effect, but some are still relevant and removing the
 - root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win, after the tests)
 - the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
 - the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js` (later version, needs a real oauth login to test)
+  - its two plain text errors should use `sendResponse.error` like the rest of the api
 
 ### planned
 
