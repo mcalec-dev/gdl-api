@@ -322,7 +322,6 @@ async function upsertAccessedItem(realPath) {
             remote,
           },
           size: getStoredSize(stats, true),
-          type: 'directory',
           collection,
           author,
           tags: [],
