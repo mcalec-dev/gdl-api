@@ -1,6 +1,6 @@
 # gdl-api
 
-> [!INFO]
+> [!NOTE]
 > Any version below the last minor version will not be maintained.
 > Docker Compose support is in the testing phase. Report any bugs to the issue tracker.
 
@@ -19,12 +19,12 @@ root/              # defined with `BASE_DIR`
     ├─ subdir/         # support for subdirectories (`MAX_DEPTH`)
     ├─ image.png       # supports resizing and other image processing (`MAX_BUFFER_SIZE` `MAX_SCALE` `MAX_PIXELS`)
     ├─ image.png.json  # sidecar json (`SIDECAR_FILE` `SIDECAR_FILE_EXTENSION`)
-    ├─ video.mp4       # transcoding suppport via ffmpeg (`TRANSCODE_VIDEO` `TRANSCODE_AUDIO`)
+    ├─ video.mp4       # transcoding support via ffmpeg (`TRANSCODE_VIDEO` `TRANSCODE_AUDIO`)
     ├─ audio.wav
     └─ ...
 ```
 
-an example dotenv file is in `.env.example`
+an example dotenv file with every setting and its default is in `.env.example`
 
 ## Development checks
 
