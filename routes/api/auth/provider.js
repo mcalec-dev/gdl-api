@@ -101,14 +101,18 @@ router.get(
             const sessionUuid = req.oauthSessionUuid
             if (!sessionUuid || !req.session) {
               log.error('OAuth session UUID was not initialized')
-              return res.status(500).send('Session initialization failed')
+              return sendResponse.error(
+                res,
+                500,
+                'Session initialization failed'
+              )
             }
             const session = req.session
             session.uuid = sessionUuid
             return session.save((saveErr) => {
               if (saveErr) {
                 log.error('Failed to persist OAuth session:', saveErr)
-                return res.status(500).send('Failed to save session')
+                return sendResponse.error(res, 500, 'Failed to save session')
               }
               return res.redirect(302, `${BASE_PATH}/dashboard/`)
             })

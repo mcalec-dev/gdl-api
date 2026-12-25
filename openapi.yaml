@@ -391,6 +391,10 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Session initialization or persistence failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/link/{provider}:
     get:
       tags:
