@@ -25,6 +25,7 @@ const { enforceActiveSession } = require('./utils/authUtils')
 const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
+const { csrfProtection } = require('./utils/csrf')
 const passport = require('./utils/passport')
 const path = require('path')
 const chalk = require('chalk')
@@ -325,6 +326,7 @@ async function initApp() {
       res.type('text/plain').send(buildRobots(origin, BASE_PATH))
     }
   )
+  app.use(csrfProtection())
   app.use(
     session({
       secret: SESSION_SECRET,

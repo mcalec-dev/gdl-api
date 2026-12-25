@@ -138,12 +138,10 @@ async function getHostUrl(req) {
   return buildReqUrl(req)
 }
 
-/**
- * @returns {import('cors').CorsOptions['origin']}
- */
-function allowedCorsOrigins() {
+/** @returns {Set<string>} */
+function getAllowedOrigins() {
   const protocol = config.NODE_ENV === 'production' ? 'https:' : 'http:'
-  const allowedOrigins = new Set([
+  return new Set([
     new URL(`${protocol}//${config.HOST}`).origin,
     ...(Array.isArray(config.CORS_ALLOWED_ORIGINS)
       ? config.CORS_ALLOWED_ORIGINS.map((value) => {
@@ -162,6 +160,13 @@ function allowedCorsOrigins() {
         })
       : []),
   ])
+}
+
+/**
+ * @returns {import('cors').CorsOptions['origin']}
+ */
+function allowedCorsOrigins() {
+  const allowedOrigins = getAllowedOrigins()
   return (origin, callback) => {
     if (!origin) return callback(null, true)
     try {
@@ -186,5 +191,6 @@ module.exports = {
   getApiUrl,
   getHostUrl,
   getRequestOrigin,
+  getAllowedOrigins,
   allowedCorsOrigins,
 }
