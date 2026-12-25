@@ -111,7 +111,12 @@ async function initSwagger() {
       `${BASE_PATH}/docs`,
       htmlCache,
       swaggerUi.serve,
-      swaggerUi.setup(swaggerSpec)
+      swaggerUi.setup(swaggerSpec, {
+        customCssUrl: `${basePath}/css/swagger.css`,
+        customJs: `${basePath}/js/swagger.js`,
+        // deep links put a link inside the button of every operation
+        swaggerOptions: { deepLinking: false },
+      })
     )
   } catch (error) {
     log.error('Error loading Swagger spec:', error)

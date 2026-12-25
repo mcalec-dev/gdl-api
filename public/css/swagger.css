@@ -1,0 +1,44 @@
+/* raises the default swagger ui colors and sizes to WCAG 2.2 AA */
+.swagger-ui .info .title small,
+.swagger-ui .info .title small.version-stamp {
+  background: #4b5563;
+}
+.swagger-ui .opblock .opblock-summary-method {
+  text-shadow: none;
+}
+.swagger-ui .opblock.opblock-get .opblock-summary-method {
+  background: #1d5fa8;
+}
+.swagger-ui .opblock.opblock-post .opblock-summary-method {
+  background: #18794e;
+}
+.swagger-ui .opblock.opblock-put .opblock-summary-method {
+  background: #9a5700;
+}
+.swagger-ui .opblock.opblock-patch .opblock-summary-method {
+  background: #0f766e;
+}
+.swagger-ui .opblock.opblock-delete .opblock-summary-method {
+  background: #c81e1e;
+}
+.swagger-ui .opblock.opblock-deprecated {
+  opacity: 1;
+}
+.swagger-ui .opblock.opblock-deprecated .opblock-summary-method {
+  background: #4b5563;
+}
+.swagger-ui .btn.authorize {
+  border-color: #18794e;
+  color: #18794e;
+}
+.swagger-ui .btn.authorize svg {
+  fill: #18794e;
+}
+.swagger-ui .responses-inner .headers .header-example,
+.swagger-ui .parameter__in {
+  color: #4b5563;
+}
+/* numbers in the highlighted examples */
+.swagger-ui .microlight span[style*='211, 99, 99'] {
+  color: #ff9d9d !important;
+}
