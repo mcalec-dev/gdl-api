@@ -96,6 +96,7 @@ from the iso/rfc review. the page csp and bearer tokens are already listed in th
 
 ### smaller gaps
 
+- remove the deprecated `meta` and `includeMetadata` parameters from `openapi.yaml`, they have no effect (breaking change, sending them would get a 400)
 - `PUT` does partial updates for pools, announcements, and colors, that should be `PATCH` (breaking change if `PUT` is removed)
 - `DELETE /pool/:uuid/files` relies on a request body, which proxies may drop (breaking change)
 - register returns 204 and upload returns 200, both should be 201 (breaking change)
@@ -118,9 +119,6 @@ from the dead code review of the heavy endpoints
 
 these are unused or have no effect, but some are still relevant and removing them could be a breaking change. confirm each one first, and search `.mjs` files too
 
-- `routes/api/files.js`:
-  - the `!req.user` check in the root listing, `requireRole` already covers it
-  - `shouldFetchMetadata`, it only splits the cache, and `meta`/`includeMetadata` in the docs (api clients that send them would get a 400)
 - `utils/file/listingResponse.js`: the `PAGINATION_LIMIT` fallback for listings without pagination
 - `utils/video/convert.js`: `shouldConvertVideo`, `shouldConvertAudio`, `getExtension`, the `extension` fields, `codecAliasMap`, and the last audio fallback
 - `utils/image/convert.js`: every format except gif, plus `w` and `h`
