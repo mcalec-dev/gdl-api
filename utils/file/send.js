@@ -1,3 +1,5 @@
+const path = require('path')
+const { BASE_DIR } = /** @type {any} */ (require('../../config'))
 const log = require('../logHandler')
 const sendResponse = require('../resUtils')
 const { getFileMime } = require('./mimeAndHash')
@@ -18,7 +20,9 @@ async function sendStoredFile(res, filePath) {
   if (SCRIPTABLE_MIME.test(mimeType)) {
     res.set('Content-Security-Policy', STORED_FILE_CSP)
   }
-  return res.sendFile(filePath)
+  // relative to the library, so only hidden folders inside it are refused
+  const root = path.resolve(BASE_DIR)
+  return res.sendFile(path.relative(root, filePath), { root })
 }
 
 /**
