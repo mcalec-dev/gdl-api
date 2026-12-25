@@ -61,8 +61,7 @@
 - content security policy for the site pages, today they only send an empty report-only header:
   - remove `lucide@latest` (unpkg) from `views/partials/head.ejs`, every page loads it and nothing uses it
   - host `oneko.js` with the site instead of loading it from sleepie.uk
-  - use nonces for the inline scripts in `head.ejs`, replace the `onclick` in `modal.ejs`, and allow umami, and turnstile only when `TURNSTILE_ENABLED` is on
-  - make the umami address and website id a setting, other installs report to the same umami today
+  - use nonces for the inline scripts in `head.ejs`, replace the `onclick` in `modal.ejs`, and only allow umami and turnstile when `UMAMI_ENABLED` and `TURNSTILE_ENABLED` are on
   - no sanitizer is needed, all text is escaped. use `dompurify` if announcements ever allow html or markdown
 
 - MIME handling (v0.9.1 or later, with the tests and admin routes):
