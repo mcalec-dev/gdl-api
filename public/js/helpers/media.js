@@ -129,6 +129,7 @@ const AUDIO_EXTENSIONS = new Set([
   'aac',
   'flac',
   'm4a',
+  'mka',
   'mp3',
   'oga',
   'ogg',

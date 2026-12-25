@@ -170,6 +170,28 @@ function updateNavigation(elements) {
 }
 
 /**
+ * Browsers download yaml instead of showing it, so it is shown as plain text.
+ *
+ * @param {HTMLIFrameElement} embed
+ * @param {ViewerItem} item
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
+async function showYaml(embed, item, url) {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+    const text = await response.text()
+    // another file may have been opened while this one loaded
+    if (!isViewerOpen || currentItemList[currentItemIndex] !== item) return
+    embed.src = `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`
+  } catch (error) {
+    console.error('Error loading yaml file:', error)
+    utils.statusMessage('Unable to load file', true)
+  }
+}
+
+/**
  * Shows one item from the current list in the viewer.
  *
  * @param {number} index Item index.
@@ -200,7 +222,11 @@ function showViewer(index) {
     elements.audio.src = playback
     elements.audio.hidden = false
   } else {
-    elements.embed.src = playback
+    if (/\.ya?ml$/i.test(item.name)) {
+      void showYaml(elements.embed, item, playback)
+    } else {
+      elements.embed.src = playback
+    }
     elements.embed.hidden = false
   }
   currentItemIndex = index

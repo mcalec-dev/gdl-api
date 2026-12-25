@@ -8,10 +8,23 @@ const { HASH_ALGORITHM } = /** @type {any} */ (require('../../config'))
 /** @type {((buffer: Uint8Array) => Promise<{mime: string, ext: string} | undefined>) | null} */
 let fileTypeFromBufferResolver = null
 
-/** @param {string | null | undefined} type */
-function normalizeMimeType(type) {
+/** @type {Record<string, string>} */
+const REGISTERED_TYPES = {
+  'application/mp4': 'video/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/x-matroska': 'audio/matroska',
+  'text/yaml': 'application/yaml',
+}
+
+/** @param {string | null | undefined} type @param {string} [name] */
+function normalizeMimeType(type, name = '') {
   if (!type) return null
-  return type.replace('application/mp4', 'video/mp4')
+  const mime = REGISTERED_TYPES[type] ?? type
+  // audio files can start with the same bytes as video, the extension decides
+  const ext = path.extname(name).toLowerCase()
+  if (ext === '.m4a' && mime === 'video/mp4') return 'audio/mp4'
+  if (ext === '.mka' && mime === 'video/matroska') return 'audio/matroska'
+  return mime
 }
 
 /**
@@ -66,7 +79,7 @@ async function getFileMime(file) {
           typeof fallbackType === 'string' &&
           fallbackType.endsWith('+xml')
         if (detectedType?.mime && !isNamedXml) {
-          return normalizeMimeType(detectedType.mime)
+          return normalizeMimeType(detectedType.mime, file)
         }
       } catch (/** @type {any} */ error) {
         log.warn('Magic number mime detection failed, using fallback:', {
@@ -77,7 +90,7 @@ async function getFileMime(file) {
     }
   }
   if (fallbackType === false || !fallbackType) return null
-  return normalizeMimeType(fallbackType)
+  return normalizeMimeType(fallbackType, file)
 }
 
 /** @param {string} filePath */

@@ -37,7 +37,9 @@ async function handleDownload(req, res) {
       return sendResponse.error(res, 404, 'File not accessible')
     }
     res.attachment(file.name)
-    res.type(normalizeMimeType(file.mime) || 'application/octet-stream')
+    res.type(
+      normalizeMimeType(file.mime, file.name) || 'application/octet-stream'
+    )
     res.set('X-Content-Type-Options', 'nosniff')
     const isPost = req.method === 'POST'
     if (isPost) {
