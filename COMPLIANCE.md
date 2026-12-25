@@ -829,4 +829,5 @@ There are **94** standards: 78 yes, 12 partial, 3 draft and 1 optional. A standa
 - **Headers without a standard**: `X-Forwarded-*`, `X-Total-Count`, `X-Page-Count`, `X-Has-More`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies` and `X-XSS-Protection`.
 - **Other file formats**: formats the API never creates, like AVI, WAV and SVG.
 - **Unused code**: TIFF output in `utils/image/convert.js`, which no route can reach.
-- **Planned**: accepting bearer tokens (RFC 6750), JWTs (RFC 7519, RFC 8725) and accessible pages (WCAG 2.2, ISO/IEC 40500). See `todo.md`.
+- **Planned**: accepting bearer tokens (RFC 6750) and JWTs (RFC 7519, RFC 8725). See `todo.md`.
+- **Not fully tested**: accessible pages (WCAG 2.2, ISO/IEC 40500). They pass an automated A and AA scan and a keyboard test, but no screen reader was used.
