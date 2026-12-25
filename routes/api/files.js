@@ -433,8 +433,6 @@ router.get(
             await upsertAccessedItem(realPath)
             return await sendStoredFile(res, realPath)
           }
-          /** @type {import('../../utils/image/types').ResizeInput} */
-          let resizeOptions = {}
           if (shouldConvertToGif) {
             log.debug('Converting image to gif')
             const convertedTransformer = await convertImage(realPath, 'gif', {
@@ -463,59 +461,23 @@ router.get(
               'Failed to convert image to gif'
             )
           }
-          const mimeType =
-            (await getFileMime(realPath)) || 'application/octet-stream'
-          if (scale) resizeOptions.scale = scale
-          if (kernel) resizeOptions.kernel = kernel
-          if (quality) resizeOptions.quality = quality
-          if (!isNaN(scale) && scale > 0 && scale !== 100) {
-            log.debug('Resizing image with scale:', scale)
+          const resized = scale
+            ? await resizeImage(realPath, { scale, kernel, quality })
+            : undefined
+          if (resized === null) {
+            log.debug('Failure resizing image')
+            return sendResponse(res, 500, 'Failed to resize image')
           }
-          if (scale) {
-            const transformer = await resizeImage(realPath, resizeOptions)
-            if (transformer === undefined) {
-              log.debug(
-                'No resizing needed, applying metadata to original file'
-              )
-              const metadataTransformer = await applyMetadata(realPath, quality)
-              if (metadataTransformer) {
-                res.type(mimeType)
-                await upsertAccessedItem(realPath)
-                return sendImageStream(
-                  res,
-                  metadataTransformer,
-                  'Failed to process image'
-                )
-              } else {
-                await upsertAccessedItem(realPath)
-                return await sendStoredFile(res, realPath)
-              }
-            }
-            if (transformer) {
-              res.type(mimeType)
-              await upsertAccessedItem(realPath)
-              return sendImageStream(res, transformer, 'Failed to resize image')
-            }
-            if (transformer === null) {
-              log.debug('Failure resizing image')
-              return sendResponse(res, 500, 'Failed to resize image')
-            }
-          } else {
-            log.debug('No scale parameter, applying metadata to original file')
-            const metadataTransformer = await applyMetadata(realPath, quality)
-            if (metadataTransformer) {
-              res.type(mimeType)
-              await upsertAccessedItem(realPath)
-              return sendImageStream(
-                res,
-                metadataTransformer,
-                'Failed to process image'
-              )
-            } else {
-              await upsertAccessedItem(realPath)
-              return await sendStoredFile(res, realPath)
-            }
-          }
+          // undefined means the size stays the same, null means it failed
+          const image = resized ?? (await applyMetadata(realPath, quality))
+          await upsertAccessedItem(realPath)
+          if (!image) return await sendStoredFile(res, realPath)
+          res.type((await getFileMime(realPath)) || 'application/octet-stream')
+          return sendImageStream(
+            res,
+            image,
+            resized ? 'Failed to resize image' : 'Failed to process image'
+          )
         } catch (/** @type {any} */ error) {
           if (error?.status === 400) {
             return sendResponse(res, 400, error.message)
