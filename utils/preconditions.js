@@ -59,10 +59,22 @@ async function getEditFilter(req, model, uuid) {
   return { ...filter, modified: current.modified }
 }
 
+/**
+ * Weak tags can't prove that the bytes are the same, so a range request with one
+ * has to get the whole file (RFC 9110, 13.1.5). The send package accepts them.
+ *
+ * @type {import('express').RequestHandler}
+ */
+function ignoreWeakIfRange(req, res, next) {
+  if (req.get('if-range')?.includes('W/"')) delete req.headers.range
+  return next()
+}
+
 module.exports = {
   PRECONDITION_FAILED,
   createEtag,
   hasPreconditions,
   preconditionsMet,
   getEditFilter,
+  ignoreWeakIfRange,
 }
