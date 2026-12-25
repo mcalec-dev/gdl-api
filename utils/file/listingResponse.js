@@ -1,6 +1,24 @@
+const fs = require('fs').promises
+const path = require('path')
 const pMap = require('p-map').default
-const { formatListingEntry, getDirectoryPageCandidates } = require('./listing')
+const { BASE_DIR, PAGINATION_LIMIT } = /** @type {any} */ (
+  require('../../config')
+)
+const log = require('../logHandler')
+const sendResponse = require('../resUtils')
+const { toForwardSlash } = require('../pathUtils')
+const { getRequestOrigin } = require('../urlUtils')
+const {
+  formatListingEntry,
+  getDirectoryPageCandidates,
+  parseSortQuery,
+  sortContents,
+} = require('./listing')
 const { batchFetchFileMetadata } = require('./metadataCache')
+const {
+  getCachedPaginationResult,
+  setCachedPaginationResult,
+} = require('./paginationCache')
 
 /**
  * @param {unknown} cacheQuery
@@ -114,8 +132,110 @@ async function getPaginatedDirectoryContents(
   }
 }
 
+/**
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {string} directory
+ * @param {{ useCache: boolean, includeMime: boolean, shouldFetchMetadata: boolean }} options
+ */
+async function sendDirectoryListing(req, res, directory, options) {
+  const { useCache, includeMime, shouldFetchMetadata } = options
+  const baseDir = path.resolve(BASE_DIR)
+  const { sortBy, direction } = parseSortQuery(req.query)
+  // the api spec check turns these into numbers, but only on documented urls
+  const limitRaw = parseInt(String(req.query.limit || ''), 10)
+  const pageRaw = parseInt(String(req.query.page || ''), 10)
+  const hasPagination = limitRaw > 0
+  const limit = hasPagination
+    ? Math.min(limitRaw, PAGINATION_LIMIT)
+    : PAGINATION_LIMIT
+  const page = pageRaw >= 1 ? pageRaw : 1
+  if (hasPagination) {
+    const origin = await getRequestOrigin(req)
+    const cached = useCache
+      ? await getCachedPaginationResult(
+          directory,
+          page,
+          limit,
+          sortBy,
+          direction,
+          shouldFetchMetadata,
+          origin
+        )
+      : null
+    if (cached) {
+      log.debug('Returning cached pagination result for directory:', directory)
+      setPaginationHeaders(res, cached.totalCount || 0, page, limit)
+      return sendResponse(res, 200).json(cached.items)
+    }
+    const { items, totalCount } = await getPaginatedDirectoryContents(
+      directory,
+      directory,
+      baseDir,
+      req,
+      sortBy,
+      direction,
+      page,
+      limit,
+      includeMime,
+      useCache
+    )
+    log.debug(`Found ${totalCount} entries in directory`)
+    setPaginationHeaders(res, totalCount, page, limit)
+    if (useCache) {
+      await setCachedPaginationResult(
+        directory,
+        page,
+        limit,
+        sortBy,
+        direction,
+        shouldFetchMetadata,
+        origin,
+        items,
+        totalCount
+      )
+    }
+    return sendResponse(res, 200).json(items)
+  }
+  let entries
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true })
+    log.debug(`Found ${entries.length} entries in directory`)
+  } catch (error) {
+    log.error('Failed to read directory:', error)
+    return sendResponse(res, 500)
+  }
+  // metadata is stored by the path from BASE_DIR, not by file name
+  const filePaths = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      toForwardSlash(path.relative(baseDir, path.join(directory, entry.name)))
+    )
+  const metadataMap =
+    filePaths.length > 0
+      ? await batchFetchFileMetadata(filePaths, { useCache })
+      : {}
+  const items = await pMap(
+    entries,
+    (entry) =>
+      formatListingEntry(
+        entry,
+        directory,
+        baseDir,
+        req,
+        includeMime,
+        metadataMap
+      ),
+    { concurrency: 8 }
+  )
+  return sendResponse(res, 200).json(
+    sortContents(items.filter(Boolean), sortBy, direction)
+  )
+}
+
 module.exports = {
   parseCacheQuery,
   setPaginationHeaders,
   getPaginatedDirectoryContents,
+  sendDirectoryListing,
 }

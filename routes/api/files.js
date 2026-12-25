@@ -1,24 +1,13 @@
 const router = require('express').Router()
 const path = require('path')
 const contentDisposition = require('content-disposition')
-const pMap = require('p-map').default
 const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
-const {
-  BASE_DIR,
-  MAX_SCALE,
-  PAGINATION_LIMIT,
-  TRANSCODE_VIDEO,
-  TRANSCODE_AUDIO,
-} = /** @type {any} */ (require('../../config'))
-const {
-  isExcluded,
-  sortContents,
-  parseSortQuery,
-  formatListingEntry,
-} = require('../../utils/file/listing.js')
+const { BASE_DIR, MAX_SCALE, TRANSCODE_VIDEO, TRANSCODE_AUDIO } =
+  /** @type {any} */ (require('../../config'))
+const { isExcluded } = require('../../utils/file/listing.js')
 const {
   isDocFile,
   isImageFile,
@@ -35,15 +24,9 @@ const {
   upsertAccessedItem,
   deleteEntry,
 } = require('../../utils/file/upsert.js')
-const { batchFetchFileMetadata } = require('../../utils/file/metadataCache.js')
-const {
-  getCachedPaginationResult,
-  setCachedPaginationResult,
-} = require('../../utils/file/paginationCache.js')
 const {
   parseCacheQuery,
-  setPaginationHeaders,
-  getPaginatedDirectoryContents,
+  sendDirectoryListing,
 } = require('../../utils/file/listingResponse.js')
 const {
   safePath,
@@ -54,7 +37,6 @@ const { resizeImage } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
-const { getRequestOrigin } = require('../../utils/urlUtils')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
 const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
 
@@ -72,104 +54,16 @@ router.get(
     }
     try {
       const normalizedDir = path.resolve(BASE_DIR)
-      const { sortBy, direction } = parseSortQuery(req.query)
-      // the api spec check turns these into numbers, but only on documented urls
-      const limitRaw = parseInt(String(req.query.limit || ''), 10)
-      /** @type {boolean} */
-      const hasPagination = !isNaN(limitRaw) && limitRaw > 0
-      /** @type {number | 0} */
-      const limit = hasPagination ? Math.min(limitRaw, PAGINATION_LIMIT) : 0
-      const pageRaw = hasPagination
-        ? parseInt(String(req.query.page || ''), 10)
-        : 1
-      const page =
-        hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
-      const shouldFetchMetadata = req.query.meta === 'true'
-      if (hasPagination && cacheMode.useCache) {
-        const cached = await getCachedPaginationResult(
-          normalizedDir,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          await getRequestOrigin(req)
-        )
-        if (cached) {
-          log.debug('Returning cached pagination result for root directory')
-          setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          return sendResponse(res, 200).json(cached.items)
-        }
-      }
       const stats = await fs.stat(normalizedDir)
       if (!stats.isDirectory()) {
         log.debug(normalizedDir, 'is not a directory')
         return sendResponse(res, 500)
       }
-      if (hasPagination) {
-        const { items, totalCount } = await getPaginatedDirectoryContents(
-          normalizedDir,
-          normalizedDir,
-          normalizedDir,
-          req,
-          sortBy,
-          direction,
-          page,
-          limit,
-          false,
-          cacheMode.useCache
-        )
-        log.debug(`Found ${totalCount} entries in root directory`)
-        setPaginationHeaders(res, totalCount, page, limit)
-        if (cacheMode.useCache) {
-          await setCachedPaginationResult(
-            normalizedDir,
-            page,
-            limit,
-            sortBy,
-            direction,
-            shouldFetchMetadata,
-            await getRequestOrigin(req),
-            items,
-            totalCount
-          )
-        }
-        return sendResponse(res, 200).json(items)
-      }
-      let entries = []
-      try {
-        entries = await fs.readdir(normalizedDir, { withFileTypes: true })
-        log.debug(`Found ${entries.length} entries in root directory`)
-      } catch (error) {
-        log.error('Failed to read root directory:', error)
-        return sendResponse(res, 500)
-      }
-      const allFileRelativePaths = entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => entry.name)
-      let metadataMap = {}
-      if (allFileRelativePaths.length > 0) {
-        metadataMap = await batchFetchFileMetadata(allFileRelativePaths, {
-          useCache: cacheMode.useCache,
-        })
-      }
-      const results = await pMap(
-        entries,
-        (entry) =>
-          formatListingEntry(
-            entry,
-            normalizedDir,
-            normalizedDir,
-            req,
-            false,
-            metadataMap
-          ),
-        { concurrency: 8 }
-      )
-      const filteredResults = results.filter(Boolean)
-      const sortedFiltered = sortContents(filteredResults, sortBy, direction)
-      const responseData = sortedFiltered
-      return sendResponse(res, 200).json(responseData)
+      return await sendDirectoryListing(req, res, normalizedDir, {
+        useCache: cacheMode.useCache,
+        includeMime: false,
+        shouldFetchMetadata: req.query.meta === 'true',
+      })
     } catch (error) {
       log.error('Error in root directory listing:', error)
       return sendResponse(res, 500)
@@ -244,105 +138,11 @@ router.get(
         return sendResponse(res, 401, 'Unauthorized')
       }
       await upsertAccessedItem(realPath)
-      const { sortBy, direction } = parseSortQuery(req.query)
-      const limitRawDir = parseInt(String(req.query.limit || ''), 10)
-      const hasPagination = !isNaN(limitRawDir) && limitRawDir > 0
-      const limit = hasPagination
-        ? Math.min(limitRawDir, PAGINATION_LIMIT)
-        : PAGINATION_LIMIT
-      const pageRaw = hasPagination
-        ? parseInt(String(req.query.page || ''), 10)
-        : 1
-      const page =
-        hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
-      const shouldFetchMetadata = req.query.includeMetadata === 'true'
-      if (hasPagination && cacheMode.useCache) {
-        const cached = await getCachedPaginationResult(
-          realPath,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          await getRequestOrigin(req)
-        )
-        if (cached) {
-          log.debug(
-            'Returning cached pagination result for directory:',
-            relativePath
-          )
-          setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          return sendResponse(res, 200).json(cached.items)
-        }
-      }
-      if (hasPagination) {
-        const { items, totalCount } = await getPaginatedDirectoryContents(
-          realPath,
-          realPath,
-          resolvedBaseDir,
-          req,
-          sortBy,
-          direction,
-          page,
-          limit,
-          true,
-          cacheMode.useCache
-        )
-        log.debug(`Found ${totalCount} entries in directory`)
-        setPaginationHeaders(res, totalCount, page, limit)
-        if (cacheMode.useCache) {
-          await setCachedPaginationResult(
-            realPath,
-            page,
-            limit,
-            sortBy,
-            direction,
-            shouldFetchMetadata,
-            await getRequestOrigin(req),
-            items,
-            totalCount
-          )
-        }
-        return sendResponse(res, 200).json(items)
-      }
-      let entries = []
-      try {
-        entries = await fs.readdir(realPath, { withFileTypes: true })
-        log.debug(`Found ${entries.length} entries in directory`)
-      } catch (error) {
-        log.error(error)
-        return sendResponse(res, 500)
-      }
-      const allFileRelativePaths = entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => {
-          const entryRelPath = toForwardSlash(
-            path.relative(resolvedBaseDir, path.join(realPath, entry.name))
-          )
-          return entryRelPath
-        })
-      let metadataMap = {}
-      if (allFileRelativePaths.length > 0) {
-        metadataMap = await batchFetchFileMetadata(allFileRelativePaths, {
-          useCache: cacheMode.useCache,
-        })
-      }
-      const formattedContents = await pMap(
-        entries,
-        (entry) =>
-          formatListingEntry(
-            entry,
-            realPath,
-            resolvedBaseDir,
-            req,
-            true,
-            metadataMap
-          ),
-        { concurrency: 8 }
-      )
-      const validContents = formattedContents.filter(Boolean)
-      const sorted = sortContents(validContents, sortBy, direction)
-      return sendResponse(res, 200).json(sorted)
+      return sendDirectoryListing(req, res, realPath, {
+        useCache: cacheMode.useCache,
+        includeMime: true,
+        shouldFetchMetadata: req.query.includeMetadata === 'true',
+      })
     } else {
       if (isImageFile(realPath) === true) {
         try {
