@@ -13,6 +13,8 @@ const {
   COOKIE_MAX_AGE,
   RATE_LIMIT_WINDOW,
   RATE_LIMIT_MAX,
+  TURNSTILE_ENABLED,
+  TURNSTILE_SITE_KEY,
 } = /** @type {any} */ (require('./config'))
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
 const app = express()
@@ -150,6 +152,7 @@ async function webVars() {
     vite,
     viteAssets,
     viteStylesheet,
+    turnstileSiteKey: TURNSTILE_ENABLED ? TURNSTILE_SITE_KEY : '',
   }
 }
 

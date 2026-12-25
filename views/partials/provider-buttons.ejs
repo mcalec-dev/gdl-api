@@ -1,0 +1,16 @@
+<div class="flex flex-row w-full items-center justify-center gap-2">
+  <% for (const provider of [
+    { id: 'discord', name: 'Discord', color: 'bg-[#5662f6]', icon: 'invert' },
+    { id: 'github', name: 'GitHub', color: 'bg-[#212830]', icon: '' },
+  ]) { %>
+    <form method="post" action="<%= basePath || '' %>/api/auth/provider/login/<%= provider.id %>" class="provider-form">
+      <% if (turnstileSiteKey) { %>
+        <input type="hidden" name="turnstileToken" />
+      <% } %>
+      <button type="submit" class="flex w-fit items-center justify-center gap-2 rounded <%= provider.color %> px-3 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50" <%= turnstileSiteKey ? 'disabled' : '' %>>
+        <img src="<%= basePath || '' %>/svg/<%= provider.id %>.svg" alt="" class="<%= provider.icon %> h-5 w-5" />
+        <%= label %> with <%= provider.name %>
+      </button>
+    </form>
+  <% } %>
+</div>

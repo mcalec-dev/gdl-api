@@ -5,6 +5,7 @@ import {
   showFormError,
   submitJsonForm,
 } from './helpers/forms.js'
+import { setupTurnstile } from './helpers/turnstile.js'
 
 /**
  * Binds the registration form to the shared JSON form and feedback helpers.
@@ -33,6 +34,8 @@ async function init() {
   const passwordField = /** @type {HTMLInputElement} */ (passwordInput)
   const confirmField = /** @type {HTMLInputElement} */ (confirmInput)
 
+  const turnstile = setupTurnstile(errorDiv)
+
   /** @param {SubmitEvent} e @returns {Promise<void>} */
   async function handleRegister(e) {
     e.preventDefault()
@@ -48,6 +51,10 @@ async function init() {
       showError('Passwords do not match')
       return
     }
+    if (turnstile.enabled && !turnstile.getToken()) {
+      showError('Complete the captcha first')
+      return
+    }
     setFormLoading(loadingDiv, true)
     hideFormError(errorDiv)
     try {
@@ -55,11 +62,14 @@ async function init() {
         username,
         email,
         password,
+        turnstileToken: turnstile.getToken(),
       })
       window.location.href = utils.getAppUrl('/dashboard/')
     } catch (error) {
       utils.handleError(error, 'Registration failed')
       showError(error)
+      // each token only works once
+      turnstile.reset()
     } finally {
       setFormLoading(loadingDiv, false)
     }

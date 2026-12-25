@@ -1,0 +1,6 @@
+<% if (turnstileSiteKey) { %>
+  <div id="turnstile" class="w-full" data-sitekey="<%= turnstileSiteKey %>"></div>
+<% } %>
+<button id="submit-btn" type="submit" class="w-full rounded bg-blue-600 py-2 font-medium text-white" <%= turnstileSiteKey ? 'hidden' : '' %>>
+  <%= label %>
+</button>
