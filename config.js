@@ -62,6 +62,11 @@ function parseFolder(value) {
   }
 }
 
+/** @param {string | undefined} value */
+function isWebUrl(value) {
+  return /^https?:$/.test(URL.parse(value ?? '')?.protocol ?? '')
+}
+
 const JSON_ARRAY = 'must be a JSON array of strings'
 const DURATION = 'must be a duration like 30s, 5m, or 1h'
 
@@ -160,6 +165,9 @@ const settings = z.object({
   TURNSTILE_ENABLED: boolean.default(false),
   TURNSTILE_SITE_KEY: trimmed.optional(),
   TURNSTILE_SECRET_KEY: trimmed.optional(),
+  UMAMI_ENABLED: boolean.default(false),
+  UMAMI_SCRIPT_URL: trimmed.optional(),
+  UMAMI_WEBSITE_ID: trimmed.optional(),
 })
 
 /** @param {string} name @param {string} error */
@@ -186,6 +194,18 @@ const schema = settings
     ({ TURNSTILE_ENABLED, TURNSTILE_SECRET_KEY }) =>
       !TURNSTILE_ENABLED || TURNSTILE_SECRET_KEY,
     missing('TURNSTILE_SECRET_KEY', TURNSTILE_KEY)
+  )
+  .refine(
+    ({ UMAMI_ENABLED, UMAMI_SCRIPT_URL }) =>
+      !UMAMI_ENABLED || isWebUrl(UMAMI_SCRIPT_URL),
+    missing(
+      'UMAMI_SCRIPT_URL',
+      'must be a full http(s) url when UMAMI_ENABLED is true'
+    )
+  )
+  .refine(
+    ({ UMAMI_ENABLED, UMAMI_WEBSITE_ID }) => !UMAMI_ENABLED || UMAMI_WEBSITE_ID,
+    missing('UMAMI_WEBSITE_ID', 'is required when UMAMI_ENABLED is true')
   )
 
 function loadConfig() {

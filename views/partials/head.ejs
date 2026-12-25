@@ -37,7 +37,9 @@
   <% } else { %>
     <link rel="stylesheet" type="text/css" href="<%= basePath || '' %>/build/<%= viteStylesheet %>" />
   <% } %>
-  <script defer src="https://umami.mcalec.dev/script.js" data-website-id="f52d5827-c06f-412f-a04c-768f17c840f5"></script>
+  <% if (umami) { %>
+    <script defer src="<%= umami.scriptUrl %>" data-website-id="<%= umami.websiteId %>"></script>
+  <% } %>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script>
     window.BASE_PATH = "<%= basePath || '' %>";

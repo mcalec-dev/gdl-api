@@ -15,6 +15,9 @@ const {
   RATE_LIMIT_MAX,
   TURNSTILE_ENABLED,
   TURNSTILE_SITE_KEY,
+  UMAMI_ENABLED,
+  UMAMI_SCRIPT_URL,
+  UMAMI_WEBSITE_ID,
 } = /** @type {any} */ (require('./config'))
 const { initDbCacheLayer } = require('./utils/db/mongooseCacheLayer.js')
 const app = express()
@@ -153,6 +156,9 @@ async function webVars() {
     viteAssets,
     viteStylesheet,
     turnstileSiteKey: TURNSTILE_ENABLED ? TURNSTILE_SITE_KEY : '',
+    umami: UMAMI_ENABLED
+      ? { scriptUrl: UMAMI_SCRIPT_URL, websiteId: UMAMI_WEBSITE_ID }
+      : null,
   }
 }
 
