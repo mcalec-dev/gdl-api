@@ -68,7 +68,7 @@
     - to decide: allow every lucide name instead, with a 110 KB download only when an announcement uses a shortcode
   - fill the menu and settings buttons from `navbar.js` and `settings.js`, vite does not process the ejs views
     - to decide: a gear for the settings button instead of the info icon
-  - fix the image viewer buttons, all six have been blank since v0.8.3 (`eed4bc5`), and give them an `aria-label`
+  - fix the image viewer buttons, all six have been blank since v0.8.3 (`eed4bc5`)
   - then remove `public/icons.json`, `getIcons()`, and `getIconAlias()`, confirm first since `/icons.json` is a public url (breaking change)
   - verify the files, random, and viewer pages, the context menu, unknown shortcodes and times like `10:30:45`, the vite dev server, and `BASE_PATH`
 
@@ -100,14 +100,9 @@
 
 from the iso/rfc review. the page csp and bearer tokens are already listed in this file
 
-### fix first
-
-- accessibility (ISO/IEC 40500, WCAG 2.2):
-  - fix the low contrast docs button and the two links marked only by color on the home page
-  - test with a keyboard and screen reader, only an automated scan was done and it skipped `/docs/`
-
 ### smaller gaps
 
+- test the pages with a real screen reader (ISO/IEC 40500, WCAG 2.2), the scan of every page and the keyboard test pass
 - `DELETE /pool/:uuid/files` relies on a request body, which proxies may drop (breaking change)
 - register returns 204 and upload returns 200, both should be 201 (breaking change)
 - wrong methods on page routes return 404 instead of 405 with `Allow`, and `/404/` returns 200
