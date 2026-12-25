@@ -58,7 +58,7 @@
   - implement token expiration, scopes, and revocation
   - add `bearerAuth` to the OpenAPI security schemes while retaining `cookieAuth`
 
-- lucide icons bundled by vite, today 28 hand-copied icons are fetched from `public/icons.json` at runtime:
+- lucide icons bundled by vite (v0.9.1 or later), today 28 hand-copied icons are fetched from `public/icons.json` at runtime:
   - add `lucide` as a dev dependency and import icons by name (`import { Folder } from 'lucide'`), only the used ones are bundled (19 icons are 1 KB gzipped) and a misspelled name fails the build
     - never import the full `icons` object (110 KB gzipped), and use the current names instead of aliases (`House`, not `Home`)
   - add `iconSvg()` in `public/js/helpers/icons.js`, it returns the svg as a string without `width` and `height` and with stroke width 1.5, the lucide defaults would overflow the context menu
