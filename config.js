@@ -89,7 +89,7 @@ const basePath = trimmed
   )
   .transform((value) => (value === '/' ? '' : value))
 
-const schema = z.object({
+const settings = z.object({
   NODE_ENV: trimmed
     .toLowerCase()
     .pipe(
@@ -159,6 +159,16 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: trimmed.optional(),
 })
 
+const schema = settings.refine(
+  ({ NODE_ENV, HOST }) => NODE_ENV !== 'production' || HOST,
+  {
+    path: ['HOST'],
+    error: 'is required in production',
+    // report it together with the other problems
+    when: () => true,
+  }
+)
+
 function loadConfig() {
   // a blank value counts as missing
   const values = Object.fromEntries(
@@ -172,7 +182,7 @@ function loadConfig() {
     const name = String(issue.path[0])
     return name in values
       ? `${name} ${issue.message}, got "${values[name]}"`
-      : `${name} is required`
+      : `${name} ${issue.code === 'custom' ? issue.message : 'is required'}`
   })
   throw new Error(
     `Invalid settings:\n${[...new Set(problems)].map((problem) => `- ${problem}`).join('\n')}`
