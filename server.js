@@ -412,6 +412,10 @@ async function initRoutes() {
           const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
           return sendResponse.error(res, status, error.message)
         }
+        if (error?.type === 'encoding.unsupported') {
+          // what express.json and express.urlencoded can decompress
+          res.set('Accept-Encoding', 'gzip, deflate, br, zstd')
+        }
         if (error?.status && error?.message) {
           return sendResponse.error(res, error.status, error.message)
         }

@@ -3069,6 +3069,11 @@ components:
       schema:
         type: string
         example: Cookie realm="gdl-api"
+    AcceptEncoding:
+      description: Encodings the request body can use, only sent when its Content-Encoding is not supported
+      schema:
+        type: string
+        example: gzip, deflate, br, zstd
     PageLinks:
       description: Links to the next and previous page (RFC 8288), relative to the requested URL
       schema:
@@ -3218,7 +3223,10 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     UnsupportedMediaType:
-      description: Request body is not JSON
+      description: Request body is not JSON, or its Content-Encoding is not supported
+      headers:
+        Accept-Encoding:
+          $ref: '#/components/headers/AcceptEncoding'
       content:
         application/problem+json:
           schema:
