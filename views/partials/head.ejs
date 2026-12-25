@@ -40,7 +40,6 @@
   <% if (umami) { %>
     <script defer src="<%= umami.scriptUrl %>" data-website-id="<%= umami.websiteId %>"></script>
   <% } %>
-  <script src="https://unpkg.com/lucide@latest"></script>
   <script>
     window.BASE_PATH = "<%= basePath || '' %>";
     window.appUrl = (path) => {
@@ -63,9 +62,6 @@
       }
       return nativeFetch(input, init)
     }
-  </script>
-  <script>
-    lucide.createIcons();
   </script>
   <%- include('vite') %>
 </head>
