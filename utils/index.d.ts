@@ -23,6 +23,7 @@ declare module 'express-session' {
     provider: string
     action: 'login' | 'link'
     userId?: string
+    codeVerifier: string
     expiresAt: number
   }
 

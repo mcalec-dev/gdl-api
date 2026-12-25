@@ -1,6 +1,6 @@
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
-const { requireRole } = require('../../../utils/authUtils')
+const { requireRole, consumeOAuthState } = require('../../../utils/authUtils')
 const passport = require('../../../utils/passport')
 const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
   require('../../../config')
@@ -8,10 +8,6 @@ const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
 const sendResponse = require('../../../utils/resUtils')
 const { createApiUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
-const {
-  createOAuthState,
-  consumeOAuthState,
-} = require('../../../utils/authUtils')
 
 /** @import { AuthenticatedUser } from '../../../utils/types' */
 
@@ -33,18 +29,22 @@ function requireProvider(req, res, next) {
 /**
  * @param {import('express').Request} req
  * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
- * @param {Parameters<typeof createOAuthState>[1]} input
+ * @param {{provider: string, action: 'login' | 'link', userId?: string}} input
  */
-async function startOAuth(req, res, next, input) {
-  try {
-    const state = await createOAuthState(req, input)
-    const scope = PROVIDER_SCOPES[input.provider]
-    passport.authenticate(input.provider, { scope, state })(req, res, next)
-  } catch (error) {
-    log.error('Failed to authenticate OAuth:', error)
-    return sendResponse.error(res, 500, 'Failed to authenticate OAuth')
-  }
+function startOAuth(req, res, input) {
+  // oauthStateStore in utils/passport.js turns the input into the real state
+  const options = /** @type {any} */ ({
+    scope: PROVIDER_SCOPES[input.provider],
+    state: input,
+  })
+  passport.authenticate(input.provider, options)(
+    req,
+    res,
+    (/** @type {unknown} */ error) => {
+      log.error('Failed to authenticate OAuth:', error)
+      return sendResponse.error(res, 500, 'Failed to authenticate OAuth')
+    }
+  )
 }
 
 router.get('/', cacheControl('publicStatic'), async (req, res) => {
@@ -130,8 +130,8 @@ router.get(
   ['/login/:provider', '/login/:provider/'],
   cacheControl('noStore'),
   requireProvider,
-  (req, res, next) =>
-    startOAuth(req, res, next, {
+  (req, res) =>
+    startOAuth(req, res, {
       provider: String(req.params.provider),
       action: 'login',
     })
@@ -142,7 +142,7 @@ router.get(
   cacheControl('noStore'),
   requireRole('user'),
   requireProvider,
-  async (req, res, next) => {
+  async (req, res) => {
     const provider = String(req.params.provider)
     const currentUser = /** @type {AuthenticatedUser} */ (
       /** @type {unknown} */ (req.user)
@@ -151,7 +151,7 @@ router.get(
       log.debug('Provider already linked')
       return sendResponse.error(res, 400, 'Provider already linked')
     }
-    return startOAuth(req, res, next, {
+    return startOAuth(req, res, {
       provider,
       action: 'link',
       userId: currentUser.uuid,

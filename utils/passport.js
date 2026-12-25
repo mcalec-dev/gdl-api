@@ -4,6 +4,7 @@ const uuidv4 = require('uuid').v4
 const User = require('../models/User')
 const log = require('./logHandler')
 const { getRequestIp, getRequestUserAgent } = require('./requestUtils')
+const { createOAuthState } = require('./authUtils')
 const config = /** @type {any} */ (require('../config'))
 const HOST = typeof config.HOST === 'string' ? config.HOST : ''
 const BASE_PATH = typeof config.BASE_PATH === 'string' ? config.BASE_PATH : ''
@@ -206,6 +207,21 @@ async function applyOAuthLogin(req, profile, provider, done, providerKey) {
   return done(null, createdUser)
 }
 
+// passport only keeps the PKCE verifier when a store creates the state. the
+// callback route has already checked the state when verify runs
+const oauthStateStore = /** @type {any} */ ({
+  /** @param {any} req @param {string} verifier @param {Parameters<typeof createOAuthState>[1]} input @param {object} meta @param {(error: any, state?: string) => void} done */
+  store(req, verifier, input, meta, done) {
+    createOAuthState(req, input, verifier)
+      .then((state) => done(null, state))
+      .catch(done)
+  },
+  /** @param {any} req @param {string} state @param {object} meta @param {(error: any, verifier?: string) => void} done */
+  verify(req, state, meta, done) {
+    done(null, req.oauthState?.codeVerifier)
+  },
+})
+
 if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
   const callbackURL = `https://${HOST}${BASE_PATH}/api/auth/provider/callback/github`
   passport.use(
@@ -214,6 +230,8 @@ if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
         clientID: config.GITHUB_CLIENT_ID,
         clientSecret: config.GITHUB_CLIENT_SECRET,
         callbackURL: callbackURL,
+        pkce: true,
+        store: oauthStateStore,
         passReqToCallback: true,
       },
       /**
@@ -258,6 +276,8 @@ if (config.DISCORD_CLIENT_ID && config.DISCORD_CLIENT_SECRET) {
           clientSecret: config.DISCORD_CLIENT_SECRET,
           callbackUrl: callbackURL,
           scope: ['identify', 'email'],
+          pkce: true,
+          store: oauthStateStore,
           passReqToCallback: true,
         },
         // @ts-ignore

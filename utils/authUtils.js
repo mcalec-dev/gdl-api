@@ -25,9 +25,14 @@ function serializePublicUser(user) {
  *
  * @param {import('express').Request} req
  * @param {{provider: string, action: 'login' | 'link', userId?: string}} input
+ * @param {string} codeVerifier PKCE secret, sent when the code is exchanged
  * @returns {Promise<string>}
  */
-async function createOAuthState(req, { provider, action, userId }) {
+async function createOAuthState(
+  req,
+  { provider, action, userId },
+  codeVerifier
+) {
   const state = crypto.randomBytes(32).toString('hex')
   // visitors who never finish logging in should not leave long lived sessions
   if (!req.user) req.session.cookie.maxAge = OAUTH_STATE_TTL_MS
@@ -36,6 +41,7 @@ async function createOAuthState(req, { provider, action, userId }) {
     provider,
     action,
     userId,
+    codeVerifier,
     expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
   }
   await saveSession(req)
