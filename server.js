@@ -113,15 +113,6 @@ async function initSwagger() {
   }
 }
 
-if (BASE_PATH) {
-  app.get('/', (req, res) => {
-    res.redirect(302, `${BASE_PATH}/`)
-  })
-  app.post('/', (req, res) => {
-    res.redirect(307, `${BASE_PATH}/`)
-  })
-}
-
 async function initDB() {
   initDbCacheLayer()
   await initSessionStore()
@@ -235,6 +226,38 @@ async function renderApp() {
 
 async function initApp() {
   app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
+  // first, so errors from the body parsers and rate limit get these headers too
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      strictTransportSecurity: false,
+    })
+  )
+  const hsts = helmet.strictTransportSecurity({
+    maxAge: HSTS_MAX_AGE_SECONDS,
+    includeSubDomains: true,
+  })
+  app.use((req, res, next) => (req.secure ? hsts(req, res, next) : next()))
+  app.use(
+    lusca({
+      xframe: 'SAMEORIGIN',
+      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce
+      csp: {
+        policy: {},
+        reportOnly: true,
+      },
+      nosniff: true,
+      referrerPolicy: 'same-origin',
+    })
+  )
+  if (BASE_PATH) {
+    app.get('/', (req, res) => {
+      res.redirect(302, `${BASE_PATH}/`)
+    })
+    app.post('/', (req, res) => {
+      res.redirect(307, `${BASE_PATH}/`)
+    })
+  }
   app.use(
     cors({
       origin: allowedCorsOrigins(),
@@ -272,29 +295,6 @@ async function initApp() {
       immediateReqLog: true,
     })
   }
-  app.use(
-    helmet({
-      contentSecurityPolicy: false,
-      strictTransportSecurity: false,
-    })
-  )
-  const hsts = helmet.strictTransportSecurity({
-    maxAge: HSTS_MAX_AGE_SECONDS,
-    includeSubDomains: true,
-  })
-  app.use((req, res, next) => (req.secure ? hsts(req, res, next) : next()))
-  app.use(
-    lusca({
-      xframe: 'SAMEORIGIN',
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce
-      csp: {
-        policy: {},
-        reportOnly: true,
-      },
-      nosniff: true,
-      referrerPolicy: 'same-origin',
-    })
-  )
   // these are the same for everyone, so they are sent before the session cookie
   app.use(
     `${BASE_PATH}`,
