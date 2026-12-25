@@ -171,7 +171,7 @@ router.get(
   }
 )
 
-router.put(
+router.patch(
   ['/:uuid', '/:uuid/'],
   cacheControl('noStore'),
   requireRole('user'),

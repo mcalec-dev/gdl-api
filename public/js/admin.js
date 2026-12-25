@@ -95,7 +95,7 @@ function getAnnouncements(payload) {
  * Performs a write operation for one announcement.
  *
  * @param {string} url Admin announcement endpoint.
- * @param {'POST' | 'PUT' | 'DELETE'} method HTTP method.
+ * @param {'POST' | 'PATCH' | 'DELETE'} method HTTP method.
  * @param {Record<string, unknown> | undefined} [body] Optional JSON payload.
  * @param {string} [etag] Version the change is based on.
  * @returns {Promise<unknown>} Parsed API response.
@@ -268,7 +268,7 @@ async function saveAnnouncement(uuid, title, message, severity, etag) {
   try {
     await requestAnnouncement(
       `/api/admin/announcements/${encodeURIComponent(uuid)}`,
-      'PUT',
+      'PATCH',
       { title, message, severity },
       etag
     )

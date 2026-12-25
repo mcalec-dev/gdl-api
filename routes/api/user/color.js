@@ -55,7 +55,7 @@ router.get(
   }
 )
 
-router.put(
+router.patch(
   '/',
   cacheControl('noStore'),
   requireRole('user'),
