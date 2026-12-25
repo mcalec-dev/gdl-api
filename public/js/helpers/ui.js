@@ -39,6 +39,10 @@ export function setHidden(element, hidden) {
   if (element) element.hidden = hidden
 }
 
+const STATUS_DURATION = 6000
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let statusTimer
+
 /**
  * @param {string} message
  * @param {boolean} [isError=false]
@@ -48,9 +52,10 @@ export function statusMessage(message, isError = false) {
   const element = document.getElementById('statusMessage')
   if (!element) return
   element.textContent = message
-  element.hidden = false
-  element.style.display = 'block'
-  element.style.color = isError ? 'red' : 'black'
+  element.classList.toggle('bg-red-700', isError)
+  element.classList.toggle('bg-green-700', !isError)
+  clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => element.replaceChildren(), STATUS_DURATION)
 }
 
 /**

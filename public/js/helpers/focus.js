@@ -9,7 +9,11 @@ export function holdFocus(dialog, target = dialog) {
   const opener = document.activeElement
   const others = [...document.body.children].filter(
     (element) =>
-      element instanceof HTMLElement && element !== dialog && !element.inert
+      element instanceof HTMLElement &&
+      element !== dialog &&
+      // messages still have to be announced while a dialog is open
+      element.id !== 'statusMessage' &&
+      !element.inert
   )
   for (const element of others)
     /** @type {HTMLElement} */ (element).inert = true
