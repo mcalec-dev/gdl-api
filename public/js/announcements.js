@@ -13,6 +13,7 @@ async function fetchAnnouncements() {
   const container = document.getElementById('announcements-container')
   const titleElement = document.getElementById('announcement-title')
   const messageElement = document.getElementById('announcement-message')
+  const severityElement = document.getElementById('severity-icon')
   if (!container || !titleElement || !messageElement) return
   try {
     const payload = await utils.requestJson(
@@ -28,17 +29,19 @@ async function fetchAnnouncements() {
     const data = /** @type {Record<string, unknown>} */ (announcement)
     container.classList.remove(
       'bg-blue-600',
-      'bg-green-600',
-      'bg-yellow-600',
+      'bg-green-700',
+      'bg-yellow-700',
       'bg-red-600'
     )
     const severityClass = {
       info: 'bg-blue-600',
-      success: 'bg-green-600',
-      warning: 'bg-yellow-600',
+      success: 'bg-green-700',
+      warning: 'bg-yellow-700',
       error: 'bg-red-600',
     }[utils.toDisplayText(data.severity)]
     if (severityClass) container.classList.add(severityClass)
+    if (severityElement)
+      severityElement.textContent = utils.toDisplayText(data.severity)
     titleElement.innerHTML = await toAnnouncementHtml(data.title)
     messageElement.innerHTML = await toAnnouncementHtml(data.message)
     container.hidden = false
