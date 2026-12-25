@@ -520,10 +520,11 @@ paths:
         - $ref: '#/components/parameters/FileListingCache'
         - in: query
           name: meta
+          deprecated: true
           schema:
             type: string
             enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
+          description: Has no effect, the metadata is always included
       responses:
         '200':
           description: List of files and directories
@@ -601,10 +602,11 @@ paths:
         - $ref: '#/components/parameters/FileListingCache'
         - in: query
           name: includeMetadata
+          deprecated: true
           schema:
             type: string
             enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
+          description: Has no effect, the metadata is always included
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'
@@ -721,10 +723,11 @@ paths:
         - $ref: '#/components/parameters/FileListingCache'
         - in: query
           name: includeMetadata
+          deprecated: true
           schema:
             type: string
             enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
+          description: Has no effect, the metadata is always included
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'
@@ -853,10 +856,11 @@ paths:
         - $ref: '#/components/parameters/FileListingCache'
         - in: query
           name: includeMetadata
+          deprecated: true
           schema:
             type: string
             enum: ['true', 'false']
-          description: Include extended file metadata for directory listings
+          description: Has no effect, the metadata is always included
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'

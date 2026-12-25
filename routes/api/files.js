@@ -59,7 +59,6 @@ router.get(
       return await sendDirectoryListing(req, res, normalizedDir, {
         useCache: cacheMode.useCache,
         includeMime: false,
-        shouldFetchMetadata: req.query.meta === 'true',
       })
     } catch (error) {
       log.error('Error in root directory listing:', error)
@@ -138,7 +137,6 @@ router.get(
       return sendDirectoryListing(req, res, realPath, {
         useCache: cacheMode.useCache,
         includeMime: true,
-        shouldFetchMetadata: req.query.includeMetadata === 'true',
       })
     } else {
       if (isImageFile(realPath) === true) {

@@ -136,10 +136,10 @@ async function getPaginatedDirectoryContents(
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  * @param {string} directory
- * @param {{ useCache: boolean, includeMime: boolean, shouldFetchMetadata: boolean }} options
+ * @param {{ useCache: boolean, includeMime: boolean }} options
  */
 async function sendDirectoryListing(req, res, directory, options) {
-  const { useCache, includeMime, shouldFetchMetadata } = options
+  const { useCache, includeMime } = options
   const baseDir = path.resolve(BASE_DIR)
   const { sortBy, direction } = parseSortQuery(req.query)
   // the api spec check turns these into numbers, but only on documented urls
@@ -159,7 +159,6 @@ async function sendDirectoryListing(req, res, directory, options) {
           limit,
           sortBy,
           direction,
-          shouldFetchMetadata,
           origin
         )
       : null
@@ -189,7 +188,6 @@ async function sendDirectoryListing(req, res, directory, options) {
         limit,
         sortBy,
         direction,
-        shouldFetchMetadata,
         origin,
         items,
         totalCount

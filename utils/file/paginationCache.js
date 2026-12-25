@@ -13,7 +13,6 @@ const { REDIS_URL, REDIS_CACHE_TTL_SECONDS } = require('../../config')
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
  * @param {string} origin
  */
 function getPaginationCacheKey(
@@ -22,14 +21,12 @@ function getPaginationCacheKey(
   limit,
   sortBy,
   direction,
-  includeMetadata,
   origin
 ) {
   const normalized = toForwardSlash(String(dirPath || '')).replace(/\/+$/, '')
   const keyDir = normalized || '/'
-  const metaFlag = includeMetadata ? '1' : '0'
   // entries contain full urls, so each origin needs its own page
-  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}:${origin}`
+  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:${origin}`
 }
 
 /**
@@ -38,7 +35,6 @@ function getPaginationCacheKey(
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
  * @param {string} origin
  */
 async function getCachedPaginationResult(
@@ -47,7 +43,6 @@ async function getCachedPaginationResult(
   limit,
   sortBy,
   direction,
-  includeMetadata,
   origin
 ) {
   try {
@@ -57,7 +52,6 @@ async function getCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata,
       origin
     )
     const cached = await redisGetManyJson([key], REDIS_URL)
@@ -79,7 +73,6 @@ async function getCachedPaginationResult(
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
  * @param {string} origin
  * @param {any[]} items
  * @param {number} totalCount
@@ -90,7 +83,6 @@ async function setCachedPaginationResult(
   limit,
   sortBy,
   direction,
-  includeMetadata,
   origin,
   items,
   totalCount
@@ -102,7 +94,6 @@ async function setCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata,
       origin
     )
     const cacheEntries = {
