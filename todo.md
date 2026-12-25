@@ -96,19 +96,12 @@ from the iso/rfc review. the page csp and bearer tokens are already listed in th
 
 ### smaller gaps
 
-- remove the deprecated `meta` and `includeMetadata` parameters from `openapi.yaml`, they have no effect (breaking change, sending them would get a 400)
-- `PUT` does partial updates for pools, announcements, and colors, that should be `PATCH` (breaking change if `PUT` is removed)
 - `DELETE /pool/:uuid/files` relies on a request body, which proxies may drop (breaking change)
 - register returns 204 and upload returns 200, both should be 201 (breaking change)
 - wrong methods on page routes return 404 instead of 405 with `Allow`, and `/404/` returns 200
 - `OPTIONS` sends no `Allow` header and returns 204 for unknown urls
 - add `exposedHeaders` to cors so other sites can read `Link`, `ETag`, the paging headers, `RateLimit-*`, and `Retry-After`
-- errors sent before helmet runs have no `nosniff` and show `X-Powered-By` (seen on 413, bad json and 429 are likely the same)
-- use PKCE for the oauth logins (RFC 9700), github supports it, check discord first
-- media types: `.m4a` should be `audio/mp4`, `.mka` `audio/matroska`, and `.yaml` `application/yaml`
 - text files are always labelled utf-8, even when they use another encoding
-- a 415 for an unknown `Content-Encoding` should list the supported ones in `Accept-Encoding`
-- the `send` package accepts weak `If-Range` tags (RFC 9110, mandatory), low impact since clients may not send them
 - `RateLimit-*` headers follow an old draft, wait for the final RFC
 
 ## code cleanup
