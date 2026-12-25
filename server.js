@@ -51,6 +51,8 @@ const { MulterError } = require('multer')
 
 const HSTS_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 
+const htmlCache = cacheControl('privateRevalidate')
+
 const VITE_ENTRIES = [
   'admin',
   'announcements',
@@ -98,7 +100,12 @@ async function initSwagger() {
         operations,
       ])
     )
-    app.use(`${BASE_PATH}/docs`, swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+    app.use(
+      `${BASE_PATH}/docs`,
+      htmlCache,
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec)
+    )
   } catch (error) {
     log.error('Error loading Swagger spec:', error)
     throw error
@@ -166,7 +173,7 @@ async function renderApp() {
   ]
   for (const page of pages) {
     if (!page) continue
-    app.get(`${BASE_PATH}/${page}/`, async (req, res) => {
+    app.get(`${BASE_PATH}/${page}/`, htmlCache, async (req, res) => {
       try {
         var vars = await webVars()
         await res.render(page, {
@@ -180,20 +187,24 @@ async function renderApp() {
       }
     })
   }
-  app.get([`${BASE_PATH}/`, `${BASE_PATH}/home/`], async (req, res) => {
-    try {
-      var vars = await webVars()
-      await res.render('index', {
-        ...vars,
-        title: 'Home',
-        currentPage: 'home',
-      })
-    } catch (error) {
-      log.error('Error rendering home page:', error)
-      sendResponse.error(res, 500, 'Error rendering page!')
+  app.get(
+    [`${BASE_PATH}/`, `${BASE_PATH}/home/`],
+    htmlCache,
+    async (req, res) => {
+      try {
+        var vars = await webVars()
+        await res.render('index', {
+          ...vars,
+          title: 'Home',
+          currentPage: 'home',
+        })
+      } catch (error) {
+        log.error('Error rendering home page:', error)
+        sendResponse.error(res, 500, 'Error rendering page!')
+      }
     }
-  })
-  app.get(`${BASE_PATH}/files/*subdir`, async (req, res) => {
+  )
+  app.get(`${BASE_PATH}/files/*subdir`, htmlCache, async (req, res) => {
     try {
       const vars = await webVars()
       await res.render('files', {
@@ -206,23 +217,7 @@ async function renderApp() {
       sendResponse.error(res, 500, 'Error rendering page!')
     }
   })
-  app.get(
-    `${BASE_PATH}/sitemap.xml`,
-    cacheControl('publicStatic'),
-    async (req, res) => {
-      const origin = siteOrigin(String(await HOST), NODE_ENV)
-      res.type('application/xml').send(buildSitemap(origin, BASE_PATH))
-    }
-  )
-  app.get(
-    [...new Set(['/robots.txt', `${BASE_PATH}/robots.txt`])],
-    cacheControl('publicStatic'),
-    async (req, res) => {
-      const origin = siteOrigin(String(await HOST), NODE_ENV)
-      res.type('text/plain').send(buildRobots(origin, BASE_PATH))
-    }
-  )
-  app.get(`${BASE_PATH}/404/`, async (req, res) => {
+  app.get(`${BASE_PATH}/404/`, htmlCache, async (req, res) => {
     try {
       var vars = await webVars()
       await res.render('404', {
@@ -277,23 +272,6 @@ async function initApp() {
     })
   }
   app.use(
-    session({
-      secret: SESSION_SECRET,
-      resave: false,
-      saveUninitialized: false,
-      rolling: true,
-      /** @type any */
-      store: await initSessionStore(),
-      cookie: {
-        secure: NODE_ENV === 'production',
-        maxAge: COOKIE_MAX_AGE,
-        path: '/',
-        httpOnly: true,
-        sameSite: 'lax',
-      },
-    })
-  )
-  app.use(
     helmet({
       contentSecurityPolicy: false,
       strictTransportSecurity: false,
@@ -316,11 +294,7 @@ async function initApp() {
       referrerPolicy: 'same-origin',
     })
   )
-  app.use(passport.initialize())
-  app.use(passport.session())
-  app.use(enforceActiveSession)
-  app.set('view engine', 'ejs')
-  app.set('views', path.join(__dirname, 'views'))
+  // these are the same for everyone, so they are sent before the session cookie
   app.use(
     `${BASE_PATH}`,
     express.static('public', {
@@ -335,6 +309,44 @@ async function initApp() {
     })
   )
   app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')))
+  app.get(
+    `${BASE_PATH}/sitemap.xml`,
+    cacheControl('publicStatic'),
+    async (req, res) => {
+      const origin = siteOrigin(String(await HOST), NODE_ENV)
+      res.type('application/xml').send(buildSitemap(origin, BASE_PATH))
+    }
+  )
+  app.get(
+    [...new Set(['/robots.txt', `${BASE_PATH}/robots.txt`])],
+    cacheControl('publicStatic'),
+    async (req, res) => {
+      const origin = siteOrigin(String(await HOST), NODE_ENV)
+      res.type('text/plain').send(buildRobots(origin, BASE_PATH))
+    }
+  )
+  app.use(
+    session({
+      secret: SESSION_SECRET,
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      /** @type any */
+      store: await initSessionStore(),
+      cookie: {
+        secure: NODE_ENV === 'production',
+        maxAge: COOKIE_MAX_AGE,
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+      },
+    })
+  )
+  app.use(passport.initialize())
+  app.use(passport.session())
+  app.use(enforceActiveSession)
+  app.set('view engine', 'ejs')
+  app.set('views', path.join(__dirname, 'views'))
 }
 
 async function initRoutes() {
@@ -365,7 +377,7 @@ async function initRoutes() {
   }
   await renderApp()
   log.info('Frontend routes mounted')
-  app.use(async (req, res) => {
+  app.use(htmlCache, async (req, res) => {
     log.debug('Page not found:', req.path)
     try {
       var vars = await webVars()
