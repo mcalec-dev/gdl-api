@@ -70,14 +70,9 @@
   - left: svgs scanned before the xml header fix keep `application/xml` in the database, which listings and `/download` use
   - `forceRescan` in `tasks/sync.mjs` would refresh them, but nothing can turn it on yet
 
-- frontend bugs:
-  - the statistics page never shows its content since v0.8.3, `stats.js` sets `hidden` but `stats.ejs` hides it with `display: none`
-  - errors on the statistics and dashboard pages stay invisible for the same reason
-  - icons in announcements ex. `:home:` show up as svg code, `announcements.js` escapes them after adding them
-
 - frontend packages:
   - Chart.js for file count and size over time, only loaded on the statistics page (60 KB)
-    - first: fix the statistics page and keep one snapshot per day, `persistStatsSnapshot()` overwrites the only one
+    - first: keep one snapshot per day, `persistStatsSnapshot()` overwrites the only one
     - the tables already show the share of each file type and collection
   - `js-cookie` instead of `getCookie()` and `setCookie()` in `storage.js` (0.7 KB), it can read the settings that are already saved
 
@@ -96,14 +91,9 @@ from the iso/rfc review. the page csp, bearer tokens, and the two plain text err
 ### fix first
 
 - session cookie on cacheable responses (RFC 9111):
-  - logged in users get their session cookie with static files, which are `no-cache` but not `private`, so a shared cache could give it to someone else
-  - serve static files before the session middleware in `server.js`, or mark them `private`
-  - `/api` and `/sitemap.xml` are `public` and also send the cookie
-  - html pages send no `Cache-Control`, use `private, no-cache`
+  - `/api` is `public` and also sends the cookie
 - `If-Match` and `If-None-Match` are ignored when editing pools, announcements, and colors, so edits can overwrite each other (RFC 9110, mandatory)
-- login says "User not found", "No password set for this account", or "Invalid password", which reveals which accounts exist. use one message, ideally with a 401
 - accessibility (ISO/IEC 40500, WCAG 2.2):
-  - add labels to the three buttons in `views/random.ejs` and the severity select in `views/admin.ejs`
   - fix the low contrast docs button and the two links marked only by color on the home page
   - test with a keyboard and screen reader, only an automated scan was done and it skipped `/docs/`
 
