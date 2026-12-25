@@ -120,8 +120,8 @@ these are unused or have no effect, but some are still relevant and removing the
 
 - `routes/api/files.js`:
   - the `!req.user` check in the root listing, `requireRole` already covers it
-  - the `PAGINATION_LIMIT` fallback for folder listings without pagination
   - `shouldFetchMetadata`, it only splits the cache, and `meta`/`includeMetadata` in the docs (api clients that send them would get a 400)
+- `utils/file/listingResponse.js`: the `PAGINATION_LIMIT` fallback for listings without pagination
 - `utils/video/convert.js`: `shouldConvertVideo`, `shouldConvertAudio`, `getExtension`, the `extension` fields, `codecAliasMap`, and the last audio fallback
 - `utils/image/convert.js`: every format except gif, plus `w` and `h`
 - `utils/image/resize.js`: the width/height paths and `normalizeResizeOptions`
@@ -137,10 +137,6 @@ these are unused or have no effect, but some are still relevant and removing the
   - the `!req.user` check in `routes/api/admin/index.js`
   - the unreachable end of `findLimited` in `utils/search/repository.js`
   - unused exports `generateColor`, `requestLogger`, and `getSessionStore`
-
-### merge duplicates
-
-- root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win, after the tests)
 
 ### planned
 
