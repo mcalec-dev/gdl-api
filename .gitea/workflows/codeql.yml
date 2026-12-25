@@ -1,0 +1,51 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+env:
+  CODEQL_BUNDLE: codeql-bundle-v2.27.7
+  FAIL_ON_FINDINGS: 'false'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download CodeQL
+        run: |
+          mkdir -p /tmp/codeql-tools
+          curl -fsSL -o /tmp/codeql.tar.gz "https://github.com/github/codeql-action/releases/download/${CODEQL_BUNDLE}/codeql-bundle-linux64.tar.gz"
+          tar -xzf /tmp/codeql.tar.gz -C /tmp/codeql-tools
+      - name: Create database
+        run: |
+          /tmp/codeql-tools/codeql/codeql database create /tmp/codeql-db \
+            --language=javascript-typescript --source-root=. --overwrite
+      - name: Analyze
+        run: |
+          /tmp/codeql-tools/codeql/codeql database analyze /tmp/codeql-db \
+            codeql/javascript-queries:codeql-suites/javascript-code-scanning.qls \
+            --format=sarif-latest --output=/tmp/results.sarif --threads=0 --ram=4096
+      - name: Report
+        run: |
+          node <<'JS'
+          const fs = require('fs')
+          const [run] = JSON.parse(fs.readFileSync('/tmp/results.sarif', 'utf8')).runs
+          const all = [run.tool.driver, ...(run.tool.extensions || [])].flatMap((c) => c.rules || [])
+          const rules = new Map(all.map((r) => [r.id, r]))
+          for (const r of run.results) {
+            const at = r.locations[0].physicalLocation
+            const score = rules.get(r.ruleId)?.properties?.['security-severity'] || '-'
+            console.log(`${score}  ${r.ruleId}  ${at.artifactLocation.uri}:${at.region?.startLine}`)
+            console.log(`    ${r.message.text.split('\n')[0]}`)
+          }
+          console.log(`${run.results.length} finding(s)`)
+          if (process.env.FAIL_ON_FINDINGS === 'true' && run.results.length) process.exit(1)
+          JS
