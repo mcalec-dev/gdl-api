@@ -1,5 +1,5 @@
 <div id="settings" class="fixed z-50">
-  <div class="fixed bottom-4 left-4 z-50 rounded-xl border border-white/20 p-0 shadow-lg backdrop-blur-md items-center justify-center align-middle">
+  <div class="fixed bottom-4 left-4 z-50 bg-black/80 rounded-xl border border-white/20 p-0 shadow-lg backdrop-blur-md items-center justify-center align-middle">
     <button id="settings-button" class="flex items-center justify-center rounded border-white/20 p-4 font-semibold text-white fill-white stroke-white shadow-2xl backdrop-blur-md transition" title="Settings">
       <span class="w-6 h-6 items-center">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 9h.01" /><path d="M11 12h1v4h1" /><path d="M12 3c7.2 0 9 1.8 9 9s-1.8 9 -9 9s-9 -1.8 -9 -9s1.8 -9 9 -9z" /></svg>
@@ -7,31 +7,31 @@
     </button>
   </div>
 </div>
-<div id="settings-container" class="bg-black/20 m-0 fixed left-4 bottom-4 z-50 h-auto w-auto items-center justify-center rounded-xl border border-white/20 p-4 shadow-lg backdrop-blur-md max-w-fit" hidden>
+<div id="settings-container" role="dialog" aria-labelledby="subtitle" tabindex="-1" class="max-h-[calc(100vh-2rem)] overflow-y-auto bg-black/80 m-0 fixed left-4 bottom-4 z-50 h-auto w-auto items-center justify-center rounded-xl border border-white/20 p-4 shadow-lg backdrop-blur-md max-w-fit" hidden>
   <h2 id="subtitle" class="mb-4 text-center text-2xl font-light capitalize text-white">
     Settings
   </h2>
-  <div class="gap-2 flex-col flex mb-8 align-middle items-center justify-center">
+  <div class="gap-2 flex-col flex align-middle items-center justify-center">
     <div id="oneko-toggle_container" class="flex gap-1 items-center">
-      <span class="text-white">
+      <label for="oneko-toggle" class="text-white">
         Show Oneko:
-      </span>
+      </label>
       <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="oneko-toggle" />
     </div>
     <div id="server-sort-toggle_container" class="flex gap-1 items-center">
-      <span class="text-white">
+      <label for="server-sort-toggle" class="text-white">
         Server sorting:
-      </span>
+      </label>
       <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="server-sort-toggle" />
     </div>
     <div id="pagination-setter_container" class="flex gap-1 items-center flex-col">
       <div>
-        <span class="text-white">
+        <label for="pagination-toggle" class="text-white">
           Pagination:
-        </span>
+        </label>
         <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="pagination-toggle" />
       </div>
-      <span class="text-white/80 text-sm mb-1">items per page</span>
+      <label for="pagination-items-select" class="text-white/80 text-sm mb-1">items per page</label>
       <select id="pagination-items-select" class="bg-black/80 rounded border border-white/20 p-1 text-white pointer-events-auto">
         <option value="10">10</option>
         <option value="25">25</option>
@@ -43,9 +43,9 @@
       </select>
     </div>
     <div id="image-kernel_container" class="gap-2 flex-col flex items-center justify-center">
-      <span class="text-white">
+      <label for="image-kernel-select" class="text-white">
         Image Rendering Kernel:
-      </span>
+      </label>
       <select id="image-kernel-select" class="bg-black/80 rounded border border-white/20 p-1 text-white pointer-events-auto">
         <option value="nearest">nearest</option>
         <option value="linear">linear</option>
@@ -57,45 +57,45 @@
         <option value="mks2021">mks2021</option>
       </select>
     </div>
-    <div id="image-scale-container" class="gap-2 flex-col flex items-center justify-center">
+    <div id="image-scale-container" role="group" aria-label="Image scale in percent" class="gap-2 flex-col flex items-center justify-center">
       <span class="text-white">
         Image Scale (in %):
       </span>
       <div class="flex gap-4 items-center">
         <div class="flex flex-col items-center">
-          <span class="text-white/80 text-sm mb-1">min</span>
+          <label for="image-scale-min-input" class="text-white/80 text-sm mb-1">min</label>
           <input class="bg-black/80 rounded border border-white/20 text-center px-2 py-1 select-text pointer-events-auto text-white min-w-20" type="number" id="image-scale-min-input" min="10" max="100" step="10" value="10">
         </div>
         <div class="flex flex-col items-center">
-          <span class="text-white/80 text-sm mb-1">default</span>
+          <label for="image-scale-default-input" class="text-white/80 text-sm mb-1">default</label>
           <input class="bg-black/80 rounded border border-white/20 text-center px-2 py-1 select-text pointer-events-auto text-white min-w-20" type="number" id="image-scale-default-input" min="10" max="200" step="10" value="100">
         </div>
         <div class="flex flex-col items-center">
-          <span class="text-white/80 text-sm mb-1">max</span>
+          <label for="image-scale-max-input" class="text-white/80 text-sm mb-1">max</label>
           <input class="bg-black/80 rounded border border-white/20 text-center px-2 py-1 select-text pointer-events-auto text-white min-w-20" type="number" id="image-scale-max-input" min="100" max="400" step="10" value="200">
         </div>
       </div>
     </div>
     <div id="container-width-container" class="gap-2 flex-col flex items-center justify-center">
-      <span class="text-white">
+      <label for="container-width-input" class="text-white">
         Container Max Width (in %):
-      </span>
+      </label>
       <input class="bg-black/80 rounded border border-white/20 text-center px-2 py-1 select-text pointer-events-auto text-white min-w-20" type="number" id="container-width-input" min="50" max="100" step="5" value="65">
     </div>
     <div id="bytes-bits-container" class="flex gap-1 items-center">
-      <span class="text-white">
+      <label for="bytes-bits-toggle" class="text-white">
         Show sizes in bytes (mB):
-      </span>
+      </label>
       <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="bytes-bits-toggle" />
     </div>
-    <div id="transcode-video-container" class="gap-2 flex-col flex items-center justify-center">
+    <div id="transcode-video-container" role="group" aria-label="Transcode video" class="gap-2 flex-col flex items-center justify-center">
       <div>
-        <span class="text-white">
+        <label for="transcode-video-toggle" class="text-white">
           Transcode Video:
-        </span>
+        </label>
         <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="transcode-video-toggle" />
       </div>
-      <span class="text-white/80 text-sm mb-1">preferred output format</span>
+      <label for="transcode-video-codec-select" class="text-white/80 text-sm mb-1">preferred output format</label>
       <select id="transcode-video-codec-select" class="bg-black/80 rounded border border-white/20 p-1 text-white pointer-events-auto">
         <option value="h264">h264</option>
         <option value="h265">h265</option>
@@ -107,14 +107,14 @@
         <option value="webm">webm</option>
       </select>
     </div>
-    <div id="transcode-audio-container" class="gap-2 flex-col flex items-center justify-center">
+    <div id="transcode-audio-container" role="group" aria-label="Transcode audio" class="gap-2 flex-col flex items-center justify-center">
       <div>
-        <span class="text-white">
+        <label for="transcode-audio-toggle" class="text-white">
           Transcode Audio:
-        </span>
+        </label>
         <input class="bg-black/80 rounded border border-white/20 p-0 select-none pointer-events-auto items-center justify-center" type="checkbox" id="transcode-audio-toggle" />
       </div>
-      <span class="text-white/80 text-sm mb-1">preferred output format</span>
+      <label for="transcode-audio-codec-select" class="text-white/80 text-sm mb-1">preferred output format</label>
       <select id="transcode-audio-codec-select" class="bg-black/80 rounded border border-white/20 p-1 text-white pointer-events-auto">
         <option value="aac">aac</option>
         <option value="mp3">mp3</option>
@@ -128,8 +128,8 @@
       </button>
     </div>
   </div>
-  <div id="close-settings" class="fixed bottom-4 left-4 items-start justify-start bg-transparent border-none">
-    <button class="select-none w-full h-full text-3xl rounded-full m-0 p-0 text-center text-white">
+  <div id="close-settings" class="w-fit">
+    <button type="button" aria-label="Close settings" class="select-none w-8 h-8 text-3xl leading-none rounded-full m-0 p-0 text-center text-white">
       ×
     </button>
   </div>
