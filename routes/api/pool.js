@@ -16,6 +16,11 @@ const {
 } = require('../../utils/pool/helpers')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
+const {
+  PRECONDITION_FAILED,
+  createEtag,
+  getEditFilter,
+} = require('../../utils/preconditions')
 const { setPaginationHeaders } = require('../../utils/file/listingResponse')
 
 /**
@@ -132,6 +137,7 @@ router.post(
         `pool:list:${String(/** @type {any} */ (req.user)?.uuid)}:`
       )
       res.location(`${config.BASE_PATH}/api/pool/${createdPool.uuid}`)
+      res.set('ETag', createEtag(createdPool))
       return sendResponse(res, 201).json(serializePool(createdPool))
     } catch (error) {
       log.error('Error creating pool:', error)
@@ -156,6 +162,7 @@ router.get(
       if (!pool) {
         return sendResponse.error(res, 404, 'Pool not found')
       }
+      res.set('ETag', createEtag(pool))
       return sendResponse(res, 200).json(serializePool(pool))
     } catch (error) {
       log.error('Error retrieving pool:', error)
@@ -201,18 +208,22 @@ router.put(
       if (files !== undefined) {
         updateDoc.files = await resolveFileUuidsFromInput(files)
       }
-      const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
-        updateDoc,
-        { returnDocument: 'after' }
-      ).lean()
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      const updatedPool = await Pool.findOneAndUpdate(filter, updateDoc, {
+        returnDocument: 'after',
+      }).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
         uuid,
         String(/** @type {any} */ (req.user)?.uuid)
       )
+      res.set('ETag', createEtag(updatedPool))
       return sendResponse(res, 200).json(serializePool(updatedPool))
     } catch (error) {
       log.error('Error updating pool:', error)
@@ -231,8 +242,13 @@ router.delete(
       return sendResponse.error(res, 400, 'Invalid UUID parameter')
     }
     try {
-      const deletedPool = await Pool.findOneAndDelete({ uuid: { $eq: uuid } })
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      const deletedPool = await Pool.findOneAndDelete(filter)
       if (!deletedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse.error(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
@@ -300,8 +316,10 @@ router.post(
       if (fileUuids.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
       const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
+        filter,
         [
           {
             $set: {
@@ -319,6 +337,9 @@ router.post(
         }
       ).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
@@ -352,8 +373,10 @@ router.delete(
       if (fileUuidsToRemove.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
       const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
+        filter,
         {
           $pull: { files: { $in: fileUuidsToRemove } },
           $set: { modified: new Date() },
@@ -364,6 +387,9 @@ router.delete(
         }
       ).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse.error(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(

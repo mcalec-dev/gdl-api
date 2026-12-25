@@ -90,7 +90,6 @@ from the iso/rfc review. the page csp, bearer tokens, and the two plain text err
 
 ### fix first
 
-- `If-Match` and `If-None-Match` are ignored when editing pools, announcements, and colors, so edits can overwrite each other (RFC 9110, mandatory)
 - accessibility (ISO/IEC 40500, WCAG 2.2):
   - fix the low contrast docs button and the two links marked only by color on the home page
   - test with a keyboard and screen reader, only an automated scan was done and it skipped `/docs/`
@@ -102,7 +101,7 @@ from the iso/rfc review. the page csp, bearer tokens, and the two plain text err
 - register returns 204 and upload returns 200, both should be 201 (breaking change)
 - wrong methods on page routes return 404 instead of 405 with `Allow`, and `/404/` returns 200
 - `OPTIONS` sends no `Allow` header and returns 204 for unknown urls
-- add `exposedHeaders` to cors so other sites can read `Link`, the paging headers, `RateLimit-*`, and `Retry-After`
+- add `exposedHeaders` to cors so other sites can read `Link`, `ETag`, the paging headers, `RateLimit-*`, and `Retry-After`
 - errors sent before helmet runs have no `nosniff` and show `X-Powered-By` (seen on 413, bad json and 429 are likely the same)
 - use PKCE for the oauth logins (RFC 9700), github supports it, check discord first
 - media types: `.m4a` should be `audio/mp4`, `.mka` `audio/matroska`, and `.yaml` `application/yaml`
