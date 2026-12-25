@@ -73,7 +73,6 @@
   - verify the files, random, and viewer pages, the context menu, unknown shortcodes and times like `10:30:45`, the vite dev server, and `BASE_PATH`
 
 - content security policy for the site pages, today they only send an empty report-only header:
-  - remove `lucide@latest` (unpkg) from `views/partials/head.ejs`, every page loads it and nothing uses it
   - host `oneko.js` with the site instead of loading it from sleepie.uk
   - use nonces for the inline scripts in `head.ejs`, replace the `onclick` in `modal.ejs`, and only allow umami and turnstile when `UMAMI_ENABLED` and `TURNSTILE_ENABLED` are on
   - no sanitizer is needed, all text is escaped. use `dompurify` if announcements ever allow html or markdown
