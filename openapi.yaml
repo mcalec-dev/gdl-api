@@ -189,7 +189,7 @@ paths:
         '204':
           description: User successfully logged in
         '400':
-          description: Missing credentials, user not found, or invalid password
+          description: Missing credentials, or an invalid username or password
           content:
             application/problem+json:
               schema:

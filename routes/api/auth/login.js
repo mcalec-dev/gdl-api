@@ -11,6 +11,9 @@ const {
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 
+// the same for every failed login, so it doesn't reveal which accounts exist
+const INVALID_LOGIN = 'Invalid username or password'
+
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
     log.info('User already logged in:', /** @type {any} */ (req.user)?.username)
@@ -40,11 +43,11 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
   }
   if (!user) {
     log.warn('User not found:', username, email)
-    return sendResponse.error(res, 400, 'User not found')
+    return sendResponse.error(res, 400, INVALID_LOGIN)
   }
   if (!user.password) {
     log.warn('No password set for user:', username, email)
-    return sendResponse.error(res, 400, 'No password set for this account')
+    return sendResponse.error(res, 400, INVALID_LOGIN)
   }
   if (user.status === 'inactive' || user.status === 'banned') {
     log.warn('Blocked inactive or banned login attempt:', user.username)
@@ -53,7 +56,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
   const match = await bcrypt.compare(password, user.password)
   if (!match) {
     log.warn('Password mismatch:', username, email)
-    return sendResponse.error(res, 400, 'Invalid password')
+    return sendResponse.error(res, 400, INVALID_LOGIN)
   }
   try {
     const uuid = require('uuid').v4()
