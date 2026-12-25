@@ -1,4 +1,5 @@
 import { requestJson } from './api.js'
+import { holdFocus } from './focus.js'
 import { escapeHtml, normalizeIdentifier, toDisplayText } from './strings.js'
 import { getErrorMessage, handleError, statusMessage } from './ui.js'
 import { getAppUrl } from './url.js'
@@ -96,6 +97,8 @@ export async function openAddToPoolModal(fileUuid) {
   backdrop.id = 'add-to-pool-backdrop'
   backdrop.setAttribute('role', 'dialog')
   backdrop.setAttribute('aria-modal', 'true')
+  backdrop.setAttribute('aria-label', 'Add to Pool')
+  backdrop.tabIndex = -1
   backdrop.style.cssText =
     'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65)'
   const dialog = document.createElement('div')
@@ -108,10 +111,12 @@ export async function openAddToPoolModal(fileUuid) {
   `
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
+  const releaseFocus = holdFocus(backdrop)
   /** @returns {void} */
   const close = () => {
     document.removeEventListener('keydown', onKeyDown)
     backdrop.remove()
+    releaseFocus()
   }
   /** @param {KeyboardEvent} event @returns {void} */
   const onKeyDown = (event) => {
@@ -144,10 +149,10 @@ export async function openAddToPoolModal(fileUuid) {
           <span style="font-size:.9rem;opacity:.9">New pool name</span>
           <input id="new-pool-name" type="text" placeholder="Favorites" style="padding:8px;border-radius:8px;background:#1f1f25;border:1px solid #3a3a44;color:#fff" />
         </label>
-        <div id="add-to-pool-error" style="color:#ff9a9a;min-height:1.1em"></div>
+        <div id="add-to-pool-error" role="alert" style="color:#ff9a9a;min-height:1.1em"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" id="pool-cancel" style="padding:8px 12px;border-radius:8px;border:1px solid #4a4a55;background:#24242b;color:#fff;cursor:pointer">Cancel</button>
-          <button type="submit" id="pool-submit" style="padding:8px 12px;border-radius:8px;border:1px solid #2f6f4a;background:#1f8a55;color:#fff;cursor:pointer">Add</button>
+          <button type="submit" id="pool-submit" style="padding:8px 12px;border-radius:8px;border:1px solid #2f6f4a;background:#1a7a4a;color:#fff;cursor:pointer">Add</button>
         </div>
       </form>
     `
@@ -168,6 +173,7 @@ export async function openAddToPoolModal(fileUuid) {
       throw new Error('The add-to-pool dialog could not be initialized')
     }
     cancelButton.addEventListener('click', close)
+    poolSelect.focus()
     form.addEventListener('submit', async (event) => {
       event.preventDefault()
       submitButton.disabled = true

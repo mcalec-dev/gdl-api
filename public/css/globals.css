@@ -2,6 +2,10 @@ html,
 body {
   scrollbar-width: none;
 }
+/* keeps the focused element clear of the fixed navbar and bottom controls */
+html {
+  scroll-padding-block: 7rem;
+}
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
   display: none;

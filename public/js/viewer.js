@@ -1,4 +1,5 @@
 import * as utils from './index.js'
+import { holdFocus } from './helpers/focus.js'
 import { lockScroll, unlockScroll } from './helpers/scroll.js'
 import { getCompatibleTranscodePair } from './helpers/media.js'
 import {
@@ -22,6 +23,8 @@ let currentItemIndex = 0
 let isViewerOpen = false
 let eventsBound = false
 let isZoomed = false
+/** @type {(() => void) | null} */
+let releaseFocus = null
 
 /**
  * Returns all required viewer markup, or null on a page without the viewer partial.
@@ -119,6 +122,7 @@ function clearMedia(elements) {
   elements.embed.removeAttribute('src')
   elements.embed.hidden = true
   isZoomed = false
+  elements.image.ariaPressed = 'false'
   elements.image.classList.remove('zoomed')
   elements.image.style.transform = ''
 }
@@ -167,6 +171,10 @@ function getPlaybackUrl(item, url) {
 function updateNavigation(elements) {
   elements.prev.disabled = currentItemIndex <= 0
   elements.next.disabled = currentItemIndex >= currentItemList.length - 1
+  // a disabled button would drop the focus
+  const active = document.activeElement
+  if (active instanceof HTMLButtonElement && active.disabled)
+    elements.close.focus()
 }
 
 /**
@@ -231,6 +239,10 @@ function showViewer(index) {
   }
   currentItemIndex = index
   elements.title.textContent = item.name
+  elements.image.alt = item.name
+  elements.video.ariaLabel = item.name
+  elements.audio.ariaLabel = item.name
+  elements.embed.title = item.name
   elements.modified.textContent = item.modified
     ? `Modified: ${utils.formatDate(item.modified)}`
     : ''
@@ -238,6 +250,7 @@ function showViewer(index) {
   elements.counter.textContent = `${index + 1} / ${currentItemList.length}`
   elements.overlay.hidden = false
   elements.overlay.style.display = 'flex'
+  releaseFocus ??= holdFocus(elements.overlay, elements.close)
   updateNavigation(elements)
   if (currentItemList[index - 1]) preloadMedia(currentItemList[index - 1])
   if (currentItemList[index + 1]) preloadMedia(currentItemList[index + 1])
@@ -256,6 +269,8 @@ function closeViewer() {
     elements.overlay.style.display = 'none'
   }
   if (isViewerOpen) unlockScroll()
+  releaseFocus?.()
+  releaseFocus = null
   isViewerOpen = false
 }
 
@@ -303,6 +318,7 @@ function toggleZoom() {
   if (!elements || !item || item.type !== 'image') return
   const url = getMediaUrl(item)
   isZoomed = !isZoomed
+  elements.image.ariaPressed = String(isZoomed)
   if (isZoomed) {
     elements.image.src =
       utils.constructURL(url, {
@@ -355,6 +371,11 @@ async function setupViewerEvents() {
     })
   })
   elements.image.addEventListener('click', toggleZoom)
+  elements.image.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    toggleZoom()
+  })
   elements.overlay.addEventListener('click', (event) => {
     if (event.target === elements.overlay) closeViewer()
   })
