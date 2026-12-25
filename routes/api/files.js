@@ -45,9 +45,6 @@ router.get(
   cacheControl('privateShort'),
   requireRole('user'),
   async (req, res) => {
-    if (!req.user) {
-      return sendResponse(res, 401)
-    }
     const cacheMode = parseCacheQuery(req.query.cache)
     if (!cacheMode.isValid) {
       return sendResponse(res, 400, 'Invalid cache parameter')
