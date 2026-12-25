@@ -62,6 +62,8 @@ function streamTranscodedMedia(req, res, filePath, options) {
   const onError = (error) => {
     log.error('Error during transcoding:', error)
     if (!res.headersSent) {
+      res.removeHeader('Content-Type')
+      res.removeHeader('Content-Disposition')
       sendResponse(res, 500, 'Transcoding error')
     } else {
       res.destroy()
@@ -71,6 +73,7 @@ function streamTranscodedMedia(req, res, filePath, options) {
   req.on('close', cleanup)
   stream.on('error', onError)
   stream.once('close', onStreamClose)
+  ffmpegProcess.on('error', onError)
   ffmpegProcess.once('close', onProcessClose)
   stream.pipe(res)
 }
