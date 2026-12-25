@@ -10,6 +10,9 @@ const {
   getRequestUserAgent,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { requireTurnstile } = require('../../../utils/turnstile')
+
+router.post('/', requireTurnstile)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (!req.body) {

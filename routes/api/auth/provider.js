@@ -2,12 +2,13 @@ const router = require('express').Router()
 const log = require('../../../utils/logHandler')
 const { requireRole, consumeOAuthState } = require('../../../utils/authUtils')
 const passport = require('../../../utils/passport')
-const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
+const { OAUTH_PROVIDERS, BASE_PATH, TURNSTILE_ENABLED } = /** @type {any} */ (
   require('../../../config')
 )
 const sendResponse = require('../../../utils/resUtils')
 const { createApiUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { requireTurnstile } = require('../../../utils/turnstile')
 
 /** @import { AuthenticatedUser } from '../../../utils/types' */
 
@@ -130,6 +131,21 @@ router.get(
   ['/login/:provider', '/login/:provider/'],
   cacheControl('noStore'),
   requireProvider,
+  (req, res) => {
+    // a link can't send a token, so the visitor has to use the login page
+    if (TURNSTILE_ENABLED) return res.redirect(302, `${BASE_PATH}/login/`)
+    return startOAuth(req, res, {
+      provider: String(req.params.provider),
+      action: 'login',
+    })
+  }
+)
+
+router.post(
+  ['/login/:provider', '/login/:provider/'],
+  cacheControl('noStore'),
+  requireProvider,
+  requireTurnstile,
   (req, res) =>
     startOAuth(req, res, {
       provider: String(req.params.provider),

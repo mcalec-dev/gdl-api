@@ -175,6 +175,9 @@ paths:
                 password:
                   type: string
                   description: User password
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
               required:
                 - password
               anyOf:
@@ -186,7 +189,7 @@ paths:
         '204':
           description: User successfully logged in
         '400':
-          description: Missing credentials, or an invalid username or password
+          description: Missing credentials, an invalid username or password, or a missing or rejected Turnstile token
           content:
             application/problem+json:
               schema:
@@ -205,6 +208,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/logout/:
     post:
       tags:
@@ -253,6 +258,9 @@ paths:
                 password:
                   type: string
                   description: Password for the user account
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
               required:
                 - username
                 - password
@@ -260,7 +268,7 @@ paths:
         '204':
           description: User successfully registered and logged in
         '400':
-          description: Missing required fields or invalid email format
+          description: Missing required fields, invalid email format, or a missing or rejected Turnstile token
           content:
             application/problem+json:
               schema:
@@ -279,6 +287,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/provider/:
     get:
       tags:
@@ -322,7 +332,7 @@ paths:
           description: OAuth provider name
       responses:
         '302':
-          description: Redirect to provider authentication
+          description: Redirect to provider authentication, or to the login page when TURNSTILE_ENABLED is on
         '400':
           description: Invalid provider
           content:
@@ -335,6 +345,46 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Authentication
+      security: []
+      summary: Initiate OAuth login with a Turnstile token
+      description: Used by the login and register pages, it works the same without a token when TURNSTILE_ENABLED is off
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            enum: [github, discord]
+          description: OAuth provider name
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
+      responses:
+        '302':
+          description: Redirect to provider authentication
+        '400':
+          description: Invalid provider, or a missing or rejected Turnstile token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Authentication error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/provider/callback/{provider}:
     get:
       tags:
@@ -3218,6 +3268,12 @@ components:
       headers:
         WWW-Authenticate:
           $ref: '#/components/headers/WWWAuthenticate'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TurnstileUnavailable:
+      description: Cloudflare Turnstile can't be reached, only when TURNSTILE_ENABLED is on
       content:
         application/problem+json:
           schema:

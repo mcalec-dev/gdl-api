@@ -10,9 +10,12 @@ const {
   getRequestUserAgent,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { requireTurnstile } = require('../../../utils/turnstile')
 
 // the same for every failed login, so it doesn't reveal which accounts exist
 const INVALID_LOGIN = 'Invalid username or password'
+
+router.post('/', requireTurnstile)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {

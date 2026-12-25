@@ -25,6 +25,8 @@ module.exports = defineConfig([
         startTimeout: 'readonly',
         URLSearchParams: 'readonly',
         AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        fetch: 'readonly',
         setImmediate: 'readonly',
         clearImmediate: 'readonly',
       },
