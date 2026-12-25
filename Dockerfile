@@ -1,18 +1,31 @@
-FROM node:24-trixie-slim
+FROM node:24-trixie-slim AS build
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install --no-install-recommends curl -y && apt-get clean && rm -rf /var/lib/apt/lists/*
+ENV FFMPEG_BIN=/bin/true
 
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 
-COPY --chown=node:node . .
+COPY . .
+RUN npm run build \
+  && npm prune --omit=dev \
+  && rm -rf node_modules/ffmpeg-static node_modules/ffprobe-static
+
+FROM node:24-trixie-slim
+
+ARG INSTALL_FFMPEG=false
+
+WORKDIR /app
+
+RUN apt-get update \
+  && apt-get install --no-install-recommends -y curl \
+  && if [ "$INSTALL_FFMPEG" = "true" ]; then apt-get install --no-install-recommends -y ffmpeg; fi \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app /app
 RUN mkdir -p /data && chown node:node /data
-
-RUN npm run build
-
-RUN npm prune --omit=dev
 
 USER node
 
