@@ -25,7 +25,12 @@ function getPolicy(policyName) {
  * @param {CachePolicy} policyName
  */
 function setCachePolicy(res, policyName) {
-  res.set('Cache-Control', getPolicy(policyName))
+  const policy = getPolicy(policyName)
+  // a shared cache must not store a response that can carry a session cookie
+  res.set(
+    'Cache-Control',
+    res.req.session ? policy.replace('public', 'private') : policy
+  )
   if (policyName !== 'noStore') res.vary('Cookie')
 }
 

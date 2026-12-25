@@ -90,8 +90,6 @@ from the iso/rfc review. the page csp, bearer tokens, and the two plain text err
 
 ### fix first
 
-- session cookie on cacheable responses (RFC 9111):
-  - `/api` is `public` and also sends the cookie
 - `If-Match` and `If-None-Match` are ignored when editing pools, announcements, and colors, so edits can overwrite each other (RFC 9110, mandatory)
 - accessibility (ISO/IEC 40500, WCAG 2.2):
   - fix the low contrast docs button and the two links marked only by color on the home page
