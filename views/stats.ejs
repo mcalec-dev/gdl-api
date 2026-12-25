@@ -8,10 +8,10 @@
       <h1 id="title" class="mb-6 text-center text-3xl font-light capitalize text-white sm:mb-8">
         <%= currentPage %>
       </h1>
-      <div id="loading" class="mb-4 text-center text-gray-300">
+      <div id="loading" role="status" class="mb-4 text-center text-gray-300">
         Loading statistics...
       </div>
-      <div id="error" class="error-message mb-4 text-center text-red-500" hidden></div>
+      <div id="error" role="alert" class="error-message mb-4 text-center text-red-500" hidden></div>
       <div id="stats-content" hidden>
         <div class="mb-4">
           <h2 class="mb-3 text-lg font-semibold text-white">
@@ -65,13 +65,13 @@
               <thead class="border-[#232329] bg-[#131316] text-gray-200">
                 <tr>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="type">
-                    Type
+                    <button type="button" class="font-semibold">Type</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="count">
-                    Count
+                    <button type="button" class="font-semibold">Count</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="size">
-                    Total Size & Distribution
+                    <button type="button" class="font-semibold">Total Size & Distribution</button>
                   </th>
                 </tr>
               </thead>
@@ -88,22 +88,22 @@
               <thead class="border-[#232329] bg-[#131316] text-gray-200">
                 <tr>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="name">
-                    Name
+                    <button type="button" class="font-semibold">Name</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="files">
-                    Files
+                    <button type="button" class="font-semibold">Files</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="size">
-                    Size & Distribution
+                    <button type="button" class="font-semibold">Size & Distribution</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="lastModified">
-                    Last Modified
+                    <button type="button" class="font-semibold">Last Modified</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="largest">
-                    Largest File
+                    <button type="button" class="font-semibold">Largest File</button>
                   </th>
                   <th class="border border-[#232329] px-2 py-2 font-semibold sortable" data-column="smallest">
-                    Smallest File
+                    <button type="button" class="font-semibold">Smallest File</button>
                   </th>
                 </tr>
               </thead>
