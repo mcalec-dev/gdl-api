@@ -5,11 +5,7 @@ const log = require('../../../utils/logHandler')
 const sendResponse = require('../../../utils/resUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 
-/**
- * @typedef {object} AuthenticatedUser
- * @property {string} uuid
- * @property {string} [username]
- */
+/** @import { AuthenticatedUser } from '../../../utils/types' */
 
 router.get(
   '/',

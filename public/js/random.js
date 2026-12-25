@@ -215,6 +215,19 @@ function showMedia(data) {
   )
   mediaElement.addEventListener('error', handleMediaError)
   mediaElement.src = mediaUrl
+  if (mediaElement instanceof HTMLImageElement) {
+    mediaElement.alt = `Open ${fileName}`
+    mediaElement.role = 'button'
+    mediaElement.tabIndex = 0
+    mediaElement.onkeydown = (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      event.stopPropagation()
+      mediaElement.click()
+    }
+  } else {
+    mediaElement.ariaLabel = fileName
+  }
   mediaElement.onclick = async () => {
     try {
       if (viewerApi) {
@@ -561,6 +574,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
   window.addEventListener('keydown', (e) => {
+    // the focused control needs these keys itself
+    const target = e.target instanceof HTMLElement ? e.target : null
+    if (target?.closest('input, select, video, audio, #file-viewer')) return
+    if (e.key === ' ' && target?.closest('button, a')) return
     switch (e.key) {
       case 'ArrowLeft':
         e.preventDefault()

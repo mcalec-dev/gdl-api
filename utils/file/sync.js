@@ -12,7 +12,11 @@ const {
   isDisallowedExtension,
 } = require('./typeGuards')
 const { getStoredSize, getStoredItemSize, isExcluded } = require('./listing')
-const { getFileMime, calculateFileHash } = require('./mimeAndHash')
+const {
+  getFileMime,
+  normalizeMimeType,
+  calculateFileHash,
+} = require('./mimeAndHash')
 const {
   ensureFileNameIndexAllowsDuplicates,
   upsertDirectoryEntry,
@@ -117,7 +121,12 @@ async function scanAndSyncDirectory(
           hasMetaObject &&
           Object.keys(existing.meta).some((key) => key !== '__gdlHashPending')
         const needsMime =
-          !existing || !unchanged || options.forceRescan || !existing?.mime
+          !existing ||
+          !unchanged ||
+          options.forceRescan ||
+          !existing.mime ||
+          // saved before this type was corrected
+          normalizeMimeType(existing.mime, entry.name) !== existing.mime
         const needsMetadata =
           !existing ||
           !unchanged ||

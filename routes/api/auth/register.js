@@ -1,19 +1,23 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const User = require('../../../models/User')
 const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
+const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
 const {
   getRequestIp,
   getRequestUserAgent,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { requireTurnstile } = require('../../../utils/turnstile')
+
+router.post('/', requireTurnstile)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
+  if (!req.body) {
+    return sendResponse.error(res, 415, 'Request body must be JSON')
+  }
   const { username, email, password } = req.body
   if (!username || !password) {
     log.debug('Username or password not provided')
@@ -26,12 +30,16 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
   }
   const existingUser = await User.findOne({
     $or: [
-      { username },
-      ...(registeredEmail ? [{ email: registeredEmail }] : []),
+      { username: { $eq: username } },
+      ...(registeredEmail ? [{ email: { $eq: registeredEmail } }] : []),
     ],
   })
   if (existingUser) {
-    log.debug('Username or email already exists:', existingUser)
+    log.warn(
+      'Username or email already exists:',
+      existingUser.username,
+      existingUser.email
+    )
     return sendResponse.error(res, 409, 'Username or email already exists')
   }
   const hash = await bcrypt.hash(password, 10)
@@ -45,7 +53,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     roles: ['user'],
   })
   try {
-    const sessionUuid = require('uuid').v4()
+    const uuid = require('uuid').v4()
     req.login(user, async (err) => {
       if (err) {
         log.error('Error during req.login after registration:', err)
@@ -54,18 +62,17 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
       try {
         user.sessions = user.sessions || []
         const now = new Date()
-        const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) // 7 days
         user.sessions.push({
-          uuid: String(sessionUuid),
+          uuid,
           created: now,
           modified: now,
-          expires: expiresAt,
+          expires: new Date(now.getTime() + COOKIE_MAX_AGE),
           ip: String(getRequestIp(req)),
           useragent: String(getRequestUserAgent(req)),
         })
         await user.save()
-        const session = /** @type {SessionWithUuid} */ (req.session)
-        session.uuid = sessionUuid
+        const session = req.session
+        session.uuid = uuid
         session.save((saveErr) => {
           if (saveErr) {
             log.error('Error saving session after registration login:', saveErr)

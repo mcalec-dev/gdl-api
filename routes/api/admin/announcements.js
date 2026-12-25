@@ -1,10 +1,16 @@
 const router = require('express').Router()
+const { BASE_PATH } = /** @type {any} */ (require('../../../config'))
 const log = require('../../../utils/logHandler')
 const { requireRole } = require('../../../utils/authUtils')
 const Announcement = require('../../../models/Announcement')
 const sendResponse = require('../../../utils/resUtils')
 const cache = require('../../../utils/cache')
 const { cacheControl } = require('../../../utils/cacheControl')
+const {
+  PRECONDITION_FAILED,
+  createEtag,
+  getEditFilter,
+} = require('../../../utils/preconditions')
 
 router.get(
   '/',
@@ -16,7 +22,12 @@ router.get(
         .sort({ created: -1 })
         .select('-_id')
         .lean()
-      return sendResponse(res, 200).json({ announcements })
+      return sendResponse(res, 200).json({
+        announcements: announcements.map((announcement) => ({
+          ...announcement,
+          etag: createEtag(announcement),
+        })),
+      })
     } catch (error) {
       log.error('Error fetching announcements:', error)
       return sendResponse(res, 500)
@@ -48,7 +59,8 @@ router.post(
       await createdAnncouncement.save()
       await cache.del('announcements:public')
       log.debug('Announcement created:', createdAnncouncement)
-      return sendResponse(res, 204)
+      res.location(`${BASE_PATH}/api/admin/announcements/${uuid}`)
+      return sendResponse(res, 201).json({ uuid })
     } catch (error) {
       log.error('Error creating announcement:', error)
       return sendResponse.error(res, 500, 'Error creating announcement')
@@ -56,7 +68,7 @@ router.post(
   }
 )
 
-router.put(
+router.patch(
   ['/:uuid', '/:uuid/'],
   cacheControl('noStore'),
   requireRole('admin'),
@@ -73,11 +85,13 @@ router.put(
       return sendResponse.error(res, 400, 'Severity is required')
     }
     try {
+      const filter = await getEditFilter(req, Announcement, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
       const updatedAnnouncement = await Announcement.findOneAndUpdate(
-        { uuid: { $eq: req.params.uuid } },
+        filter,
         {
-          title: String(title),
-          message: String(message),
+          ...(title !== undefined && { title: String(title) }),
+          ...(message !== undefined && { message: String(message) }),
           severity: String(severity),
           author: String(user?.username),
           modified: Date.now(),
@@ -85,6 +99,9 @@ router.put(
         { returnDocument: 'after' }
       )
       if (!updatedAnnouncement) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse.error(res, 404, 'Announcement not found')
       }
       await cache.del('announcements:public')
@@ -112,10 +129,13 @@ router.delete(
       return sendResponse.error(res, 401, 'Unauthorized')
     }
     try {
-      const deletedAnnouncement = await Announcement.findOneAndDelete({
-        uuid: { $eq: req.params.uuid },
-      })
+      const filter = await getEditFilter(req, Announcement, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      const deletedAnnouncement = await Announcement.findOneAndDelete(filter)
       if (!deletedAnnouncement) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         log.debug('Announcement not found for deletion:', uuid)
         return sendResponse.error(res, 404, 'Announcement not found')
       }

@@ -11,6 +11,7 @@ const { cacheControl } = require('../../utils/cacheControl')
 const storage = multer.memoryStorage()
 const upload = multer({
   storage,
+  defParamCharset: 'utf8',
   limits: {
     fileSize: FILE_UPLOAD_LIMIT,
   },

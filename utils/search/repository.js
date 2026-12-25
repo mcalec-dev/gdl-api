@@ -12,7 +12,12 @@ function getMaxSearchResults() {
   return value
 }
 
-/** @param {any} query @param {string} type */
+/**
+ * Files and directories share most fields, so each result keeps its type.
+ *
+ * @param {any} query
+ * @param {string} type
+ */
 async function findLimited(query, type) {
   if (!query) return []
   if (type !== 'file' && type !== 'directory') {
@@ -20,10 +25,14 @@ async function findLimited(query, type) {
     return []
   }
   if (type === 'file') {
-    return File.find(query).limit(getMaxSearchResults()).lean()
+    const files = await File.find(query).limit(getMaxSearchResults()).lean()
+    return files.map((file) => ({ ...file, entryType: type }))
   }
   if (type === 'directory') {
-    return Directory.find(query).limit(getMaxSearchResults()).lean()
+    const directories = await Directory.find(query)
+      .limit(getMaxSearchResults())
+      .lean()
+    return directories.map((directory) => ({ ...directory, entryType: type }))
   }
   log.warn('Unknown type for findLimited: %s', type)
   return []

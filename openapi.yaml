@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: gdl-api
   description: gdl-api express server
-  version: '0.8.10'
+  version: '0.9.0'
 servers:
   - url: https://gdl.mcalec.dev/api
     description: production server
@@ -92,6 +92,10 @@ paths:
                         type: string
                       pool:
                         type: string
+                      upload:
+                        type: string
+                      uuid:
+                        type: string
   /auth/:
     get:
       tags:
@@ -145,7 +149,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/login/:
@@ -171,6 +175,9 @@ paths:
                 password:
                   type: string
                   description: User password
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
               required:
                 - password
               anyOf:
@@ -182,23 +189,27 @@ paths:
         '204':
           description: User successfully logged in
         '400':
-          description: Missing credentials, user not found, or invalid password
+          description: Missing credentials, an invalid username or password, or a missing or rejected Turnstile token
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: User already logged in
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/logout/:
     post:
       tags:
@@ -210,14 +221,17 @@ paths:
           description: User successfully logged out
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: '#/components/schemas/UnauthorizedResponse'
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/register/:
@@ -244,30 +258,37 @@ paths:
                 password:
                   type: string
                   description: Password for the user account
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
               required:
                 - username
                 - password
       responses:
-        '201':
+        '204':
           description: User successfully registered and logged in
         '400':
-          description: Missing required fields or invalid email format
+          description: Missing required fields, invalid email format, or a missing or rejected Turnstile token
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: Username or email already exists
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/provider/:
     get:
       tags:
@@ -311,19 +332,59 @@ paths:
           description: OAuth provider name
       responses:
         '302':
-          description: Redirect to provider authentication
+          description: Redirect to provider authentication, or to the login page when TURNSTILE_ENABLED is on
         '400':
           description: Invalid provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Authentication error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Authentication
+      security: []
+      summary: Initiate OAuth login with a Turnstile token
+      description: Used by the login and register pages, it works the same without a token when TURNSTILE_ENABLED is off
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            enum: [github, discord]
+          description: OAuth provider name
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                turnstileToken:
+                  type: string
+                  description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
+      responses:
+        '302':
+          description: Redirect to provider authentication
+        '400':
+          description: Invalid provider, or a missing or rejected Turnstile token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Authentication error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/TurnstileUnavailable'
   /auth/provider/callback/{provider}:
     get:
       tags:
@@ -375,11 +436,15 @@ paths:
         '400':
           description: Invalid OAuth provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Session initialization or persistence failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/link/{provider}:
     get:
       tags:
@@ -400,19 +465,24 @@ paths:
         '400':
           description: Invalid provider or provider already linked
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to initialize provider linking
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -434,19 +504,24 @@ paths:
         '400':
           description: Invalid provider, provider not linked, or no other authentication method remains
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to unlink provider
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /auth/provider/unlink/{provider}:
@@ -469,10 +544,15 @@ paths:
           description: Provider unlinking moved to DELETE /auth/provider/link/{provider}
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /files/:
     get:
       tags:
@@ -488,12 +568,6 @@ paths:
         - $ref: '#/components/parameters/FileListingLimit'
         - $ref: '#/components/parameters/FileListingPage'
         - $ref: '#/components/parameters/FileListingCache'
-        - in: query
-          name: meta
-          schema:
-            type: string
-            enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
       responses:
         '200':
           description: List of files and directories
@@ -508,36 +582,41 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
         '400':
           description: Invalid cache or listing query parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/:
@@ -564,12 +643,6 @@ paths:
         - $ref: '#/components/parameters/FileListingLimit'
         - $ref: '#/components/parameters/FileListingPage'
         - $ref: '#/components/parameters/FileListingCache'
-        - in: query
-          name: includeMetadata
-          schema:
-            type: string
-            enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'
@@ -592,14 +665,16 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -622,31 +697,34 @@ paths:
         '400':
           description: Invalid path parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Collection not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/{author}/:
@@ -679,12 +757,6 @@ paths:
         - $ref: '#/components/parameters/FileListingLimit'
         - $ref: '#/components/parameters/FileListingPage'
         - $ref: '#/components/parameters/FileListingCache'
-        - in: query
-          name: includeMetadata
-          schema:
-            type: string
-            enum: ['true', 'false']
-          description: Include extended file metadata (uuid, hash, sidecar)
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'
@@ -707,14 +779,16 @@ paths:
             X-Page-Count:
               schema:
                 type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -737,40 +811,43 @@ paths:
         '404':
           description: Path not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: Invalid path, cache, or media query parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Requested file operation is not implemented or transcoding is disabled
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /files/{collection}/{author}/{splat}:
+  /files/{collection}/{author}/{splat}*:
     get:
       tags:
         - Files
@@ -806,12 +883,6 @@ paths:
         - $ref: '#/components/parameters/FileListingLimit'
         - $ref: '#/components/parameters/FileListingPage'
         - $ref: '#/components/parameters/FileListingCache'
-        - in: query
-          name: includeMetadata
-          schema:
-            type: string
-            enum: ['true', 'false']
-          description: Include extended file metadata for directory listings
         - $ref: '#/components/parameters/FileMediaGif'
         - $ref: '#/components/parameters/FileMediaQuality'
         - $ref: '#/components/parameters/FileMediaQualityAlias'
@@ -823,14 +894,27 @@ paths:
       responses:
         '200':
           description: Directory listing or requested file content
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
                 type: array
                 items:
                   oneOf:
-                    - $ref: '#/components/schemas/File'
-                    - $ref: '#/components/schemas/Directory'
+                    - $ref: '#/components/schemas/FileListing'
+                    - $ref: '#/components/schemas/DirectoryListing'
             application/octet-stream:
               schema:
                 type: string
@@ -853,37 +937,40 @@ paths:
         '400':
           description: Invalid path or media query parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Resource access is forbidden
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Directory access requires authentication
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File or directory not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to process the requested resource
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Requested file operation is not implemented or transcoding is disabled
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /download/:
@@ -910,31 +997,34 @@ paths:
         '400':
           description: Missing or invalid uuid parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File not found or not accessible
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -969,31 +1059,36 @@ paths:
         '400':
           description: Missing or invalid uuid parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File not found or not accessible
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
@@ -1030,27 +1125,36 @@ paths:
                     type: string
                     description: The GridFS file ID
         '400':
-          description: No file provided or file too large
+          description: No file provided
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: File is over the size limit
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: File upload failed
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /uuid/{uuid}/{type}:
@@ -1085,31 +1189,34 @@ paths:
         '400':
           description: Invalid UUID or type parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: File or directory not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /random:
@@ -1152,26 +1259,29 @@ paths:
                     type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No file found in database
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /random/:
@@ -1214,26 +1324,29 @@ paths:
                     type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No file found in database
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool:
@@ -1256,8 +1369,23 @@ paths:
             default: 1
           description: Page number for pagination
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: List of pools with pagination info
+          headers:
+            X-Total-Count:
+              schema:
+                type: string
+            X-Has-More:
+              schema:
+                type: string
+                enum: ['true', 'false']
+            X-Page-Count:
+              schema:
+                type: string
+            Link:
+              $ref: '#/components/headers/PageLinks'
           content:
             application/json:
               schema:
@@ -1276,14 +1404,17 @@ paths:
                       $ref: '#/components/schemas/Pool'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -1317,8 +1448,15 @@ paths:
               required:
                 - name
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Pool created successfully
+          headers:
+            Location:
+              description: Path of the new pool
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1326,19 +1464,24 @@ paths:
         '400':
           description: Invalid pool name or request parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool/{uuid}:
@@ -1355,6 +1498,8 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Pool information
           content:
@@ -1364,28 +1509,31 @@ paths:
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-    put:
+    patch:
       tags:
         - Pools
       summary: Update a file pool
@@ -1421,6 +1569,8 @@ paths:
                     type: string
                   description: Updated file UUIDs array
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Pool updated successfully
           content:
@@ -1430,25 +1580,32 @@ paths:
         '400':
           description: Invalid UUID or request parameters
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -1464,30 +1621,37 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '204':
           description: Pool deleted successfully
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /pool/{uuid}/files:
@@ -1504,6 +1668,8 @@ paths:
             type: string
           description: Pool UUID
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Array of files in the pool
           content:
@@ -1515,25 +1681,28 @@ paths:
         '400':
           description: Invalid UUID parameter
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool not found or the pool has no files
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -1564,6 +1733,8 @@ paths:
               required:
                 - files
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Files added to pool successfully
           content:
@@ -1573,25 +1744,32 @@ paths:
         '400':
           description: Invalid UUID or empty files array
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool or files not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -1622,6 +1800,8 @@ paths:
               required:
                 - files
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Files removed from pool successfully
           content:
@@ -1631,25 +1811,32 @@ paths:
         '400':
           description: Invalid UUID or empty files array
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Pool or files not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /search/:
@@ -1673,6 +1860,8 @@ paths:
             enum: [file, directory, uuid, hash, all]
           description: Filter by file, directory, UUID, hash, or all result types
       responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Search results with relevancy ranking
           content:
@@ -1688,22 +1877,43 @@ paths:
                     type: array
                     items:
                       type: object
+                      properties:
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum: [file, directory]
+                        collection:
+                          type: string
+                        author:
+                          type: string
+                        path:
+                          type: string
+                        url:
+                          type: string
+                        uuid:
+                          type: string
+                        relevancy:
+                          type: number
         '400':
           description: Empty search query
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /stats/:
@@ -1723,25 +1933,83 @@ paths:
                   api:
                     type: object
                     description: API statistics
+                    properties:
+                      version:
+                        type: string
+                      uptime:
+                        type: number
+                        description: Process uptime in seconds
+                      memory:
+                        type: object
+                        properties:
+                          rss:
+                            type: integer
+                          heapTotal:
+                            type: integer
+                          heapUsed:
+                            type: integer
+                          external:
+                            type: integer
+                          arrayBuffers:
+                            type: integer
+                          formatted:
+                            type: object
+                            properties:
+                              heapUsed:
+                                type: integer
+                              rss:
+                                type: integer
+                      timestamp:
+                        type: string
+                        format: date-time
+                      node:
+                        type: string
                   collections:
                     type: object
                     description: Collection statistics including totals and file types
+                    properties:
+                      total:
+                        type: integer
+                      totalSize:
+                        type: number
+                      totalFiles:
+                        type: integer
+                      totalDirectories:
+                        type: integer
+                      averageFileSize:
+                        type: number
+                      largestFileSize:
+                        type: number
+                      smallestFileSize:
+                        type: number
+                        nullable: true
+                      fileTypes:
+                        type: object
+                        additionalProperties:
+                          $ref: '#/components/schemas/FileTypeStats'
+                      details:
+                        type: object
+                        additionalProperties:
+                          $ref: '#/components/schemas/CollectionStats'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Insufficient permissions
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /health/:
@@ -1750,16 +2018,10 @@ paths:
         - Health
       security: []
       summary: Health check endpoint
-      description: Check the health status of the API
+      description: Liveness check that confirms the API process is responding
       responses:
         '204':
           description: API is healthy
-        '500':
-          description: API is unhealthy
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags:
         - Health
@@ -1812,7 +2074,9 @@ paths:
     get:
       tags:
         - User
-      security: []
+      security:
+        - cookieAuth: []
+        - {}
       summary: Get user API information
       description: Get current authenticated user information and available user endpoints
       responses:
@@ -1833,9 +2097,13 @@ paths:
                     properties:
                       announcements:
                         type: string
+                      tasks:
+                        type: string
                       dashboard:
                         type: string
                       color:
+                        type: string
+                      session:
                         type: string
   /user/color/:
     get:
@@ -1855,17 +2123,28 @@ paths:
                     $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-    put:
+    patch:
       tags:
         - User
       summary: Update user color settings
@@ -1898,19 +2177,34 @@ paths:
         '400':
           description: Invalid color value provided
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/color/reset:
@@ -1931,20 +2225,25 @@ paths:
                     $ref: '#/components/schemas/UserColor'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/dashboard/:
@@ -2000,20 +2299,25 @@ paths:
                           type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: User not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/session/:
@@ -2049,14 +2353,25 @@ paths:
                       type: string
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: User not found
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/session/{uuid}:
@@ -2078,25 +2393,30 @@ paths:
         '400':
           description: Missing or invalid UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Session not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authenticated
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /user/announcements:
@@ -2138,7 +2458,7 @@ paths:
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/:
@@ -2179,14 +2499,19 @@ paths:
                         type: string
         '401':
           description: User not authenticated or not an admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Internal server error
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/users:
@@ -2196,10 +2521,14 @@ paths:
       summary: List all users
       description: Get a list of all registered users (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tasks:
@@ -2217,14 +2546,19 @@ paths:
                 type: object
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to fetch tasks
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -2237,14 +2571,19 @@ paths:
           description: Task created successfully
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to create task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tasks/{id}:
@@ -2261,20 +2600,25 @@ paths:
       responses:
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Task not found (the current handler has no task records)
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to fetch task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
@@ -2292,14 +2636,19 @@ paths:
           description: Task updated successfully
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Failed to update task
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/user/{id}:
@@ -2316,10 +2665,14 @@ paths:
             type: string
           description: User ID
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -2335,10 +2688,14 @@ paths:
             type: string
           description: User ID
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/user/{id}/action:
@@ -2354,32 +2711,24 @@ paths:
           schema:
             type: string
           description: User ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action:
-                  type: string
-                  enum: [ban, mute, suspend]
-                ip:
-                  type: string
-                  description: Optional IP address to ban
       responses:
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/roles:
     get:
       tags:
@@ -2396,6 +2745,10 @@ paths:
                 items:
                   type: string
                   enum: [admin, moderator, user, visitor, banned]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/tags:
     get:
       tags:
@@ -2403,10 +2756,14 @@ paths:
       summary: List all tags
       description: Get all file/content tags (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/tags/{id}:
@@ -2421,10 +2778,14 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Tag creation is not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
@@ -2438,10 +2799,14 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -2455,10 +2820,14 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/dmca:
@@ -2468,19 +2837,32 @@ paths:
       summary: List DMCA/takedown requests
       description: Get all DMCA and takedown requests (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
       tags:
         - Admin
       summary: Create a DMCA/takedown request
+      description: Create a DMCA/takedown request (not yet implemented)
       responses:
-        '201':
-          description: Takedown request created
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '501':
+          description: Not implemented
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/dmca/{id}:
     put:
       tags:
@@ -2493,10 +2875,14 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/file/duplicates:
@@ -2506,10 +2892,14 @@ paths:
       summary: Find duplicate files
       description: Search for duplicate files in the system (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/file/uri-check:
@@ -2519,10 +2909,14 @@ paths:
       summary: Check file URIs
       description: Validate and check file URIs (not yet implemented)
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '501':
           description: Not implemented
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/cache/purge:
@@ -2532,15 +2926,12 @@ paths:
       summary: Purge server caches
       description: Clear the server caches
       responses:
-        '201':
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '204':
           description: Caches purged successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
   /admin/announcements:
     get:
       tags:
@@ -2548,6 +2939,10 @@ paths:
       summary: Get all announcements
       description: Retrieve all announcements for administrators
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: List of announcements
           content:
@@ -2581,16 +2976,40 @@ paths:
               required:
                 - title
       responses:
-        '204':
+        '201':
           description: Announcement created successfully
-        '400':
-          description: Title is required
+          headers:
+            Location:
+              description: Path of the new announcement
+              schema:
+                type: string
           content:
             application/json:
               schema:
+                type: object
+                properties:
+                  uuid:
+                    type: string
+        '400':
+          description: Title is required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          description: Error creating announcement
+          content:
+            application/problem+json:
+              schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/announcements/{uuid}:
-    put:
+    patch:
       tags:
         - Admin
       summary: Update an announcement
@@ -2624,19 +3043,27 @@ paths:
         '400':
           description: Invalid UUID or severity not provided
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Announcement not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Error updating announcement
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
@@ -2657,28 +3084,51 @@ paths:
         '400':
           description: Invalid UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: User not authorized as admin
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: Announcement not found
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '500':
           description: Error deleting announcement
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  headers:
+    WWWAuthenticate:
+      description: The login the endpoint needs, always the session cookie
+      schema:
+        type: string
+        example: Cookie realm="gdl-api"
+    AcceptEncoding:
+      description: Encodings the request body can use, only sent when its Content-Encoding is not supported
+      schema:
+        type: string
+        example: gzip, deflate, br, zstd
+    PageLinks:
+      description: Links to the next and previous page (RFC 8288), relative to the requested URL
+      schema:
+        type: string
+        example: <?limit=50&page=1>; rel="prev", <?limit=50&page=3>; rel="next"
   parameters:
     FileSortName:
       in: query
@@ -2745,15 +3195,17 @@ components:
       in: query
       name: quality
       schema:
-        type: string
-        enum: ['0', '1', '2', '3']
-      description: Image output quality preset
+        type: integer
+        minimum: 1
+        maximum: 100
+      description: Image output quality. Each format uses its own default when omitted. Any value reduces PNG images to 256 colours or fewer, and GIF output ignores it.
     FileMediaQualityAlias:
       in: query
       name: q
       schema:
-        type: string
-        enum: ['0', '1', '2', '3']
+        type: integer
+        minimum: 1
+        maximum: 100
       description: Alias for quality
     FileMediaKernel:
       in: query
@@ -2798,6 +3250,43 @@ components:
       schema:
         type: string
       description: Convert supported audio or video to a supported codec/container
+  responses:
+    Forbidden:
+      description: Authenticated user does not have the required role
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PreconditionFailed:
+      description: The `If-Match` or `If-None-Match` header does not fit the current `ETag`
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: User is not authenticated
+      headers:
+        WWW-Authenticate:
+          $ref: '#/components/headers/WWWAuthenticate'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TurnstileUnavailable:
+      description: Cloudflare Turnstile can't be reached, only when TURNSTILE_ENABLED is on
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnsupportedMediaType:
+      description: Request body is not JSON, or its Content-Encoding is not supported
+      headers:
+        Accept-Encoding:
+          $ref: '#/components/headers/AcceptEncoding'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     UserColor:
       type: object
@@ -2851,6 +3340,19 @@ components:
             type: object
         color:
           $ref: '#/components/schemas/UserColor'
+    FilePaths:
+      type: object
+      required:
+        - local
+        - relative
+        - remote
+      properties:
+        local:
+          type: string
+        remote:
+          type: string
+        relative:
+          type: string
     File:
       type: object
       properties:
@@ -2860,33 +3362,92 @@ components:
           type: string
         name:
           type: string
+        paths:
+          $ref: '#/components/schemas/FilePaths'
+        size:
+          type: number
         type:
           type: string
+        collection:
+          type: string
+        author:
+          type: string
+        mime:
+          type: string
+        created:
+          type: string
+          format: date-time
+        modified:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items: {}
+        meta:
+          type: object
+          nullable: true
+    FileListing:
+      type: object
+      required:
+        - name
+        - type
+        - size
+        - modified
+        - created
+        - path
+        - url
+        - collection
+        - author
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [file]
         size:
           type: number
           nullable: true
-        mime:
+        modified:
           type: string
-          nullable: true
+          format: date-time
+        created:
+          type: string
+          format: date-time
         path:
           type: string
         url:
           type: string
+        collection:
+          type: string
+          nullable: true
+        author:
+          type: string
+          nullable: true
+        uuid:
+          type: string
+          nullable: true
         hash:
           type: string
           nullable: true
         sidecar:
           type: object
           nullable: true
+        mime:
+          type: string
+          nullable: true
+    Directory:
+      type: object
+      properties:
+        _id:
+          type: string
+        uuid:
+          type: string
+        name:
+          type: string
         paths:
-          type: object
-          properties:
-            local:
-              type: string
-            remote:
-              type: string
-            relative:
-              type: string
+          $ref: '#/components/schemas/FilePaths'
+        size:
+          type: number
         collection:
           type: string
         author:
@@ -2897,34 +3458,49 @@ components:
         modified:
           type: string
           format: date-time
-    Directory:
+        tags:
+          type: array
+          items: {}
+        meta:
+          type: object
+          nullable: true
+    DirectoryListing:
       type: object
+      required:
+        - name
+        - type
+        - size
+        - modified
+        - created
+        - path
+        - url
+        - collection
+        - author
       properties:
-        _id:
-          type: string
-        uuid:
-          type: string
         name:
           type: string
         type:
           type: string
+          enum: [directory]
         size:
           type: number
           nullable: true
+        modified:
+          type: string
+          format: date-time
+        created:
+          type: string
+          format: date-time
         path:
           type: string
         url:
           type: string
-        paths:
-          type: object
         collection:
           type: string
-        created:
+          nullable: true
+        author:
           type: string
-          format: date-time
-        modified:
-          type: string
-          format: date-time
+          nullable: true
     Announcement:
       type: object
       properties:
@@ -2947,6 +3523,9 @@ components:
         modified:
           type: string
           format: date-time
+        etag:
+          type: string
+          description: Send it as `If-Match` when editing, only in the admin list
     Pool:
       type: object
       properties:
@@ -2984,25 +3563,66 @@ components:
       properties:
         _id:
           type: string
-        uuid:
-          type: string
         files:
           type: array
           items:
             type: string
           description: Updated file UUIDs in the pool
+    FileTypeStats:
+      type: object
+      properties:
+        count:
+          type: integer
+        size:
+          type: number
+    CollectionStats:
+      type: object
+      properties:
+        files:
+          type: integer
+        size:
+          type: number
+        lastModified:
+          type: string
+          format: date-time
+          nullable: true
+        fileTypes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/FileTypeStats'
+        largestFileSize:
+          type: number
+        smallestFileSize:
+          type: number
+          nullable: true
     ErrorResponse:
       type: object
+      description: Problem Details for HTTP APIs (RFC 9457)
       properties:
-        error:
+        type:
           type: string
-          description: Error message
+          description: Identifies the type of problem, `about:blank` when the status says it all
+          example: about:blank
+        title:
+          type: string
+          description: Name of the HTTP status
+          example: Not Found
+        status:
+          type: integer
+          description: HTTP status code
+          example: 404
+        detail:
+          type: string
+          description: What went wrong
+        message:
+          type: string
+          description: Same text as `detail`, only sent by some endpoints. Use `detail`, or `title` when there is none.
+      required:
+        - type
+        - title
+        - status
     UnauthorizedResponse:
-      type: object
-      properties:
-        error:
-          type: string
-          description: Unauthorized access message
+      $ref: '#/components/schemas/ErrorResponse'
   securitySchemes:
     cookieAuth:
       type: apiKey

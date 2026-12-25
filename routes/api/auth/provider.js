@@ -1,49 +1,61 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
-const { requireRole } = require('../../../utils/authUtils')
+const { requireRole, consumeOAuthState } = require('../../../utils/authUtils')
 const passport = require('../../../utils/passport')
-const { OAUTH_PROVIDERS, BASE_PATH } = /** @type {any} */ (
+const { OAUTH_PROVIDERS, BASE_PATH, TURNSTILE_ENABLED } = /** @type {any} */ (
   require('../../../config')
 )
 const sendResponse = require('../../../utils/resUtils')
-const { getHostUrl } = require('../../../utils/urlUtils')
+const { createApiUrl } = require('../../../utils/urlUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
-const { createOAuthState } = require('../../../utils/authUtils')
+const { requireTurnstile } = require('../../../utils/turnstile')
+
+/** @import { AuthenticatedUser } from '../../../utils/types' */
+
+/** @type {Record<string, string[]>} */
+const PROVIDER_SCOPES = {
+  github: ['user:email'],
+  discord: ['identify', 'email'],
+}
+
+// not router.param, that runs before requireRole and would answer 400 to
+// visitors who should get a 401
+/** @type {import('express').RequestHandler} */
+function requireProvider(req, res, next) {
+  if (OAUTH_PROVIDERS.includes(req.params.provider)) return next()
+  log.debug('Provider mismatch:', req.params.provider)
+  return sendResponse.error(res, 400, 'Invalid provider')
+}
 
 /**
- * @typedef {object} OAuthAccount
- * @property {string} [id]
- * @property {string} [username]
- * @property {string} [email]
- * @property {string} [avatar]
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {{provider: string, action: 'login' | 'link', userId?: string}} input
  */
-
-/**
- * @typedef {object} AuthenticatedUser
- * @property {string} [uuid]
- * @property {string} id
- * @property {string} username
- * @property {string} [password]
- * @property {Record<string, OAuthAccount | undefined>} [oauth]
- * @property {() => Promise<unknown>} save
- */
-
-/** @param {unknown} provider @returns {provider is string} */
-function isAllowedProvider(provider) {
-  return typeof provider === 'string' && OAUTH_PROVIDERS.includes(provider)
+function startOAuth(req, res, input) {
+  // oauthStateStore in utils/passport.js turns the input into the real state
+  const options = /** @type {any} */ ({
+    scope: PROVIDER_SCOPES[input.provider],
+    state: input,
+  })
+  passport.authenticate(input.provider, options)(
+    req,
+    res,
+    (/** @type {unknown} */ error) => {
+      log.error('Failed to authenticate OAuth:', error)
+      return sendResponse.error(res, 500, 'Failed to authenticate OAuth')
+    }
+  )
 }
 
 router.get('/', cacheControl('publicStatic'), async (req, res) => {
-  const baseURL = (await getHostUrl(req)) + '/api'
+  const apiUrl = await createApiUrl(req)
   return sendResponse(res, 200).json({
     urls: {
-      callback: baseURL + '/auth/provider/callback/:provider',
-      login: baseURL + '/auth/provider/login/:provider',
-      link: baseURL + '/auth/provider/link/:provider',
-      unlink: baseURL + '/auth/provider/unlink/:provider',
+      callback: apiUrl('/auth/provider/callback/:provider'),
+      login: apiUrl('/auth/provider/login/:provider'),
+      link: apiUrl('/auth/provider/link/:provider'),
+      unlink: apiUrl('/auth/provider/unlink/:provider'),
     },
   })
 })
@@ -51,23 +63,26 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
 router.get(
   ['/callback/:provider', '/callback/:provider/'],
   cacheControl('noStore'),
-  (req, res, next) => {
-    const provider = req.params.provider
-    if (!isAllowedProvider(provider)) {
-      log.debug('Provider mismatch:', provider)
-      return sendResponse.error(res, 400, 'Invalid provider')
+  requireProvider,
+  async (req, res, next) => {
+    const provider = String(req.params.provider)
+    const oauthState = await consumeOAuthState(req, provider)
+    if (!oauthState) {
+      log.warn('Rejected OAuth callback for provider:', provider)
+      return res.redirect(302, `${BASE_PATH}/`)
     }
+    req.oauthState = oauthState
     passport.authenticate(
       provider,
       /** @param {unknown} err @param {AuthenticatedUser | false | null} oauthUser */
       async (err, oauthUser) => {
         if (err) {
           log.error('OAuth error:', err)
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
         if (!oauthUser) {
           log.debug('No OAuth user returned')
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
         try {
           const currentUser = /** @type {AuthenticatedUser | undefined} */ (
@@ -82,26 +97,30 @@ router.get(
           req.login(oauthUser, (loginErr) => {
             if (loginErr) {
               log.error('Error logging in after OAuth:', loginErr)
-              return res.redirect(302, '/')
+              return res.redirect(302, `${BASE_PATH}/`)
             }
-            const sessionUuid = /** @type {any} */ (req).oauthSessionUuid
+            const sessionUuid = req.oauthSessionUuid
             if (!sessionUuid || !req.session) {
               log.error('OAuth session UUID was not initialized')
-              return res.status(500).send('Session initialization failed')
+              return sendResponse.error(
+                res,
+                500,
+                'Session initialization failed'
+              )
             }
-            const session = /** @type {SessionWithUuid} */ (req.session)
+            const session = req.session
             session.uuid = sessionUuid
             return session.save((saveErr) => {
               if (saveErr) {
                 log.error('Failed to persist OAuth session:', saveErr)
-                return res.status(500).send('Failed to save session')
+                return sendResponse.error(res, 500, 'Failed to save session')
               }
               return res.redirect(302, `${BASE_PATH}/dashboard/`)
             })
           })
         } catch (error) {
           log.error('Callback processing error:', error)
-          return res.redirect(302, '/')
+          return res.redirect(302, `${BASE_PATH}/`)
         }
       }
     )(req, res, next)
@@ -111,41 +130,36 @@ router.get(
 router.get(
   ['/login/:provider', '/login/:provider/'],
   cacheControl('noStore'),
-  async (req, res, next) => {
-    const provider = req.params.provider
-    if (!isAllowedProvider(provider)) {
-      log.debug('Provider mismatch:', provider)
-      return sendResponse.error(res, 400, 'Invalid provider')
-    }
-    try {
-      const state = createOAuthState({
-        sessionId: req.sessionID,
-        provider,
-        action: 'login',
-        expiresInMs: 5 * 60 * 1000,
-      })
-      const options =
-        provider === 'github'
-          ? { scope: ['user:email'], state }
-          : { scope: ['identify', 'email'], state }
-      passport.authenticate(provider, options)(req, res, next)
-    } catch (error) {
-      log.error('Failed to authenticate OAuth:', error)
-      return sendResponse.error(res, 500, 'Failed to authenticate OAuth')
-    }
+  requireProvider,
+  (req, res) => {
+    // a link can't send a token, so the visitor has to use the login page
+    if (TURNSTILE_ENABLED) return res.redirect(302, `${BASE_PATH}/login/`)
+    return startOAuth(req, res, {
+      provider: String(req.params.provider),
+      action: 'login',
+    })
   }
+)
+
+router.post(
+  ['/login/:provider', '/login/:provider/'],
+  cacheControl('noStore'),
+  requireProvider,
+  requireTurnstile,
+  (req, res) =>
+    startOAuth(req, res, {
+      provider: String(req.params.provider),
+      action: 'login',
+    })
 )
 
 router.get(
   ['/link/:provider', '/link/:provider/'],
   cacheControl('noStore'),
   requireRole('user'),
-  async (req, res, next) => {
-    const provider = req.params.provider
-    if (!isAllowedProvider(provider)) {
-      log.debug('Provider mismatch:', provider)
-      return sendResponse.error(res, 400, 'Invalid provider')
-    }
+  requireProvider,
+  async (req, res) => {
+    const provider = String(req.params.provider)
     const currentUser = /** @type {AuthenticatedUser} */ (
       /** @type {unknown} */ (req.user)
     )
@@ -153,23 +167,11 @@ router.get(
       log.debug('Provider already linked')
       return sendResponse.error(res, 400, 'Provider already linked')
     }
-    try {
-      const state = createOAuthState({
-        sessionId: req.sessionID,
-        provider,
-        action: 'link',
-        userId: currentUser.uuid || currentUser.id,
-        expiresInMs: 5 * 60 * 1000,
-      })
-      const options =
-        provider === 'github'
-          ? { scope: ['user:email'], state }
-          : { scope: ['identify', 'email'], state }
-      passport.authenticate(provider, options)(req, res, next)
-    } catch (error) {
-      log.error('Failed to authenticate OAuth:', error)
-      return sendResponse.error(res, 500, 'Failed to authenticate OAuth')
-    }
+    return startOAuth(req, res, {
+      provider,
+      action: 'link',
+      userId: currentUser.uuid,
+    })
   }
 )
 
@@ -177,12 +179,9 @@ router.delete(
   ['/link/:provider', '/link/:provider/'],
   cacheControl('noStore'),
   requireRole('user'),
+  requireProvider,
   async (req, res) => {
-    const provider = req.params.provider
-    if (!isAllowedProvider(provider)) {
-      log.debug('Provider mismatch:', provider)
-      return sendResponse.error(res, 400, 'Invalid provider')
-    }
+    const provider = String(req.params.provider)
     try {
       const currentUser = /** @type {AuthenticatedUser} */ (
         /** @type {unknown} */ (req.user)

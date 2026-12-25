@@ -6,19 +6,14 @@ const sendResponse = require('../../../utils/resUtils')
 const { getUserColor, updateColor } = require('../../../utils/colorUtils')
 const cache = require('../../../utils/cache')
 const { cacheControl } = require('../../../utils/cacheControl')
+const {
+  PRECONDITION_FAILED,
+  createEtag,
+  hasPreconditions,
+  preconditionsMet,
+} = require('../../../utils/preconditions')
 
-/**
- * @typedef {object} AuthenticatedUser
- * @property {string} uuid
- * @property {string} username
- */
-
-/**
- * @typedef {object} UserColorObject
- * @property {number|null} [hue]
- * @property {number|null} [lightness]
- * @property {boolean|null} [enabled]
- */
+/** @import { AuthenticatedUser } from '../../../utils/types' */
 
 router.get(
   '/',
@@ -39,7 +34,7 @@ router.get(
           await User.findOneAndUpdate(
             { uuid: currentUser.uuid },
             { color: value },
-            { new: true }
+            { returnDocument: 'after' }
           )
           return value
         })
@@ -49,6 +44,7 @@ router.get(
         })
       if (color === null) return sendResponse.error(res, 404, 'User not found')
       log.debug('Ensured color is saved for user:', currentUser.username)
+      res.set('ETag', createEtag(color))
       return sendResponse(res, 200).json({
         color,
       })
@@ -59,7 +55,7 @@ router.get(
   }
 )
 
-router.put(
+router.patch(
   '/',
   cacheControl('noStore'),
   requireRole('user'),
@@ -68,6 +64,9 @@ router.put(
       const currentUser = /** @type {AuthenticatedUser} */ (
         /** @type {unknown} */ (req.user)
       )
+      if (!req.body) {
+        return sendResponse.error(res, 415, 'Request body must be JSON')
+      }
       const { lightness, enabled } = req.body
       if (
         lightness !== undefined &&
@@ -93,17 +92,34 @@ router.put(
         lightness,
         enabled,
       })
-      const user = await User.findOne({ uuid: currentUser.uuid })
+      const user = await User.findOne({ uuid: currentUser.uuid }).lean()
       if (!user) {
         log.debug('User not found:', currentUser.uuid)
         return sendResponse.error(res, 404, 'User not found')
       }
       const currentColor = getUserColor(user.color, user.uuid)
+      if (!preconditionsMet(req, createEtag(currentColor))) {
+        return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      }
       const updatedColor = updateColor(currentColor, { lightness, enabled })
-      user.color = updatedColor
-      await user.save()
+      const result = await User.updateOne(
+        {
+          uuid: currentUser.uuid,
+          // only save over the color that was checked
+          ...(hasPreconditions(req) && {
+            'color.hue': user.color?.hue ?? null,
+            'color.lightness': user.color?.lightness ?? null,
+            'color.enabled': user.color?.enabled ?? null,
+          }),
+        },
+        { $set: { color: updatedColor } }
+      )
+      if (!result.matchedCount) {
+        return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      }
       await cache.del(`user:color:${currentUser.uuid}`)
       log.info('Updated color for user:', currentUser.username, updatedColor)
+      if (updatedColor) res.set('ETag', createEtag(updatedColor))
       return sendResponse(res, 200).json({
         color: updatedColor,
       })

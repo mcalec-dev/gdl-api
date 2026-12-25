@@ -1,23 +1,6 @@
 const File = require('../../models/File')
 
-/**
- * @typedef {{ local: string, relative: string, remote: string }} FilePaths
- * @typedef {{ uuid?: unknown }} FileInputObject
- * @typedef {{ uuid?: unknown }} FileUuidDocument
- * @typedef {{
- *   name: string,
- *   paths?: FilePaths | null,
- *   size: number,
- *   type: string,
- *   collection: string,
- *   author: string,
- *   mime: string,
- *   created: Date,
- *   modified: Date,
- *   hash: string,
- *   uuid: string
- * }} FileResult
- */
+/** @import { FileInputObject, FileResult, FileUuidDocument } from './types' */
 
 /**
  * @param {unknown} value

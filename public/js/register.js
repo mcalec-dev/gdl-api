@@ -5,6 +5,7 @@ import {
   showFormError,
   submitJsonForm,
 } from './helpers/forms.js'
+import { setupTurnstile } from './helpers/turnstile.js'
 
 /**
  * Binds the registration form to the shared JSON form and feedback helpers.
@@ -33,6 +34,8 @@ async function init() {
   const passwordField = /** @type {HTMLInputElement} */ (passwordInput)
   const confirmField = /** @type {HTMLInputElement} */ (confirmInput)
 
+  const turnstile = setupTurnstile(errorDiv)
+
   /** @param {SubmitEvent} e @returns {Promise<void>} */
   async function handleRegister(e) {
     e.preventDefault()
@@ -48,37 +51,32 @@ async function init() {
       showError('Passwords do not match')
       return
     }
-    showLoading(true)
-    hideError()
+    if (turnstile.enabled && !turnstile.getToken()) {
+      showError('Complete the captcha first')
+      return
+    }
+    setFormLoading(loadingDiv, true)
+    hideFormError(errorDiv)
     try {
       await submitJsonForm(utils.getAppUrl('/api/auth/register'), {
         username,
         email,
         password,
+        turnstileToken: turnstile.getToken(),
       })
       window.location.href = utils.getAppUrl('/dashboard/')
     } catch (error) {
       utils.handleError(error, 'Registration failed')
       showError(error)
+      // each token only works once
+      turnstile.reset()
     } finally {
-      showLoading(false)
+      setFormLoading(loadingDiv, false)
     }
   }
   /** @param {unknown} error @returns {void} */
   function showError(error) {
     showFormError(errorDiv, error, 'Registration failed')
-  }
-  /**
-   * Hides the inline registration error.
-   *
-   * @returns {void}
-   */
-  function hideError() {
-    hideFormError(errorDiv)
-  }
-  /** @param {boolean} show @returns {void} */
-  function showLoading(show) {
-    setFormLoading(loadingDiv, show)
   }
   registerForm.addEventListener('submit', async (e) => {
     await handleRegister(/** @type {SubmitEvent} */ (e))

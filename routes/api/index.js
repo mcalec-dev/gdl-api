@@ -2,9 +2,10 @@ const router = require('express').Router()
 const pkg = require('../../package.json')
 const { NAME, BASE_PATH, HOST } = /** @type {any} */ (require('../../config'))
 const log = require('../../utils/logHandler')
-const { getHostUrl } = require('../../utils/urlUtils')
+const { createApiUrl } = require('../../utils/urlUtils')
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
+const { addMethodNotAllowed } = require('../../utils/methodNotAllowed')
 
 try {
   log.debug('Mounting admin route')
@@ -36,7 +37,7 @@ try {
 }
 
 router.get('/', cacheControl('publicStatic'), async (req, res) => {
-  const baseURL = (await getHostUrl(req)) + '/api'
+  const apiUrl = await createApiUrl(req)
   return sendResponse(res, 200).json({
     name: String(NAME),
     version: String(pkg.version),
@@ -47,18 +48,27 @@ router.get('/', cacheControl('publicStatic'), async (req, res) => {
     host: String(await HOST),
     basePath: String(BASE_PATH),
     urls: {
-      admin: String(baseURL + '/admin'),
-      auth: String(baseURL + '/auth'),
-      user: String(baseURL + '/user'),
-      download: String(baseURL + '/download'),
-      files: String(baseURL + '/files'),
-      health: String(baseURL + '/health'),
-      random: String(baseURL + '/random'),
-      pool: String(baseURL + '/pool'),
-      search: String(baseURL + '/search'),
-      stats: String(baseURL + '/stats'),
+      admin: apiUrl('/admin'),
+      auth: apiUrl('/auth'),
+      user: apiUrl('/user'),
+      download: apiUrl('/download'),
+      files: apiUrl('/files'),
+      health: apiUrl('/health'),
+      random: apiUrl('/random'),
+      pool: apiUrl('/pool'),
+      search: apiUrl('/search'),
+      stats: apiUrl('/stats'),
+      upload: apiUrl('/upload'),
+      uuid: apiUrl('/uuid'),
     },
   })
+})
+
+addMethodNotAllowed(router)
+
+router.use((req, res) => {
+  log.debug('API route not found:', req.originalUrl)
+  return sendResponse.error(res, 404, 'API route not found')
 })
 
 module.exports = router

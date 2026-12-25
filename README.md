@@ -1,7 +1,7 @@
 # gdl-api
 
-> [!WARNING]
-> Any version below `v0.3.0` is no longer maintained. Please use any version above `v0.4.0`.
+> [!NOTE]
+> Any version below the last minor version will not be maintained.
 > Docker Compose support is in the testing phase. Report any bugs to the issue tracker.
 
 an express api made for gallery-dl downloads.
@@ -19,16 +19,16 @@ root/              # defined with `BASE_DIR`
     ├─ subdir/         # support for subdirectories (`MAX_DEPTH`)
     ├─ image.png       # supports resizing and other image processing (`MAX_BUFFER_SIZE` `MAX_SCALE` `MAX_PIXELS`)
     ├─ image.png.json  # sidecar json (`SIDECAR_FILE` `SIDECAR_FILE_EXTENSION`)
-    ├─ video.mp4       # transcoding suppport via ffmpeg (`TRANSCODE_VIDEO` `TRANSCODE_AUDIO`)
+    ├─ video.mp4       # transcoding support via ffmpeg (`TRANSCODE_VIDEO` `TRANSCODE_AUDIO`)
     ├─ audio.wav
     └─ ...
 ```
 
-an example dotenv file is in `.env.example`
+an example dotenv file with every setting and its default is in `.env.example`
 
 ## Development checks
 
-Requires Node.js 24 or newer. NODE_ENV accepts development, production, and testing.
+Requires Node.js 24 or newer.
 
 ```sh
 npm ci
@@ -45,7 +45,7 @@ The default schedules limit repeated full-tree and per-file checks. Times use th
 
 | Task | Default schedule |
 | --- | --- |
-| sync | At startup and daily at 00:00 |
+| sync | At startup and daily at 01:00 |
 | stats | Daily at 02:00 |
 | cleanup | Daily at 03:00 |
 | session-cleanup | Daily at 04:00 |

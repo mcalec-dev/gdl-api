@@ -3,9 +3,10 @@ const log = require('../../utils/logHandler')
 const { requireRole } = require('../../utils/authUtils')
 const File = require('../../models/File')
 const fs = require('fs').promises
+const path = require('path')
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
+const { normalizeMimeType } = require('../../utils/file/mimeAndHash')
 
 /**
  * @param {import('express').Request} req
@@ -24,9 +25,6 @@ async function handleDownload(req, res) {
       log.debug('File not found for uuid:', uuid)
       return sendResponse.error(res, 404, 'File not found')
     }
-    const filename = decodeURIComponent(
-      (file.name || '').replace(/[^a-zA-Z0-9.-]/g, '_')
-    )
     const filePath = file?.paths?.local
     if (!filePath) {
       log.error('File path not found for uuid:', uuid)
@@ -38,20 +36,20 @@ async function handleDownload(req, res) {
       log.error('File not accessible:', filePath, error)
       return sendResponse.error(res, 404, 'File not accessible')
     }
-    const stat = await fs.stat(filePath)
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
-    res.setHeader('Content-Type', file.mime || 'application/octet-stream')
-    res.setHeader('Content-Length', stat.size)
-    res.setHeader('Accept-Ranges', 'bytes')
-    res.setHeader('Last-Modified', new Date(file.modified).toUTCString())
-    if (checkETag(req, res, file.hash)) return
-    const fileStream = require('fs').createReadStream(filePath)
-    fileStream.pipe(res)
-    fileStream.on('error', (error) => {
-      log.error('File streaming error:', error)
-      if (!res.headersSent) {
-        return sendResponse.error(res, 500, 'Error streaming file')
-      }
+    res.attachment(file.name)
+    res.type(
+      normalizeMimeType(file.mime, file.name) || 'application/octet-stream'
+    )
+    res.set('X-Content-Type-Options', 'nosniff')
+    const isPost = req.method === 'POST'
+    if (isPost) {
+      // conditional and range requests only apply to GET and HEAD here
+      delete req.headers['if-none-match']
+      delete req.headers['if-modified-since']
+    }
+    return res.sendFile(path.resolve(filePath), {
+      acceptRanges: !isPost,
+      dotfiles: 'allow',
     })
   } catch (error) {
     log.error('Download error:', error)
@@ -61,7 +59,7 @@ async function handleDownload(req, res) {
 
 router.get(
   '/',
-  cacheControl('privateImmutable'),
+  cacheControl('privateRevalidate'),
   requireRole('user'),
   async (req, res) => {
     await handleDownload(req, res)
@@ -70,7 +68,7 @@ router.get(
 
 router.post(
   '/',
-  cacheControl('privateImmutable'),
+  cacheControl('privateRevalidate'),
   requireRole('user'),
   async (req, res) => {
     await handleDownload(req, res)

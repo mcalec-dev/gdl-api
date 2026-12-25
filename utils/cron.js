@@ -3,18 +3,15 @@ const path = require('path')
 const { pathToFileURL } = require('url')
 const cron = require('node-cron')
 const log = require('./logHandler')
+
+/** @import { CronConfig, CronTaskDefinition, RegisteredTask } from './types' */
+
 const configPath = path.join(__dirname, '..', 'cron.json')
 const tasksPath = path.join(__dirname, '..', 'tasks')
 
 /** @type {Map<string, RegisteredTask>} */
 let registeredTasks = new Map()
 let maintenanceTaskRunning = false
-
-/**
- * @typedef {{ name: string, enabled?: boolean, startup?: boolean, manual?: boolean, interval?: string | null }} CronTaskDefinition
- * @typedef {{ enabled?: boolean, tasks: CronTaskDefinition[] }} CronConfig
- * @typedef {{ definition: CronTaskDefinition, handler: Function, timer?: import('node-cron').ScheduledTask, running: boolean }} RegisteredTask
- */
 
 /** @param {CronTaskDefinition} task */
 function assertTaskDefinition(task) {

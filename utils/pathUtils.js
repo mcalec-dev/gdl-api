@@ -10,6 +10,7 @@ const windowsReservedNameRegex =
   filenameReservedRegexModule.default?.windowsReservedNameRegex
 const normalizePath = require('normalize-path')
 const resolvePath = require('resolve-path')
+const slash = require('slash').default
 
 /** @param {string} filePath */
 const pathExists = async (filePath) => {
@@ -27,6 +28,9 @@ const pathExists = async (filePath) => {
  * @returns {string}
  */
 const normalizeString = (s) => s.trim().normalize('NFC')
+
+/** @param {string} value */
+const fwdSlash = (value) => slash(value)
 
 /**
  * @param {string | null | undefined} input
@@ -47,12 +51,12 @@ const sanitizePathComponent = (input) => {
       return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? '_' : character
     })
     .join('')
-    sanitized = sanitized.replace(/^\.+/, '_')
-    let trailingDotIndex = sanitized.length
-    while (trailingDotIndex > 0 && sanitized[trailingDotIndex - 1] === '.') {
-      trailingDotIndex -= 1
-    }
-    sanitized = sanitized.slice(0, trailingDotIndex)
+  sanitized = sanitized.replace(/^\.+/, '_')
+  let trailingDotIndex = sanitized.length
+  while (trailingDotIndex > 0 && sanitized[trailingDotIndex - 1] === '.') {
+    trailingDotIndex -= 1
+  }
+  sanitized = sanitized.slice(0, trailingDotIndex)
   sanitized = sanitized.replace(/_+/g, '_')
   sanitized = sanitized.trim()
   if (!sanitized || sanitized.startsWith('.')) {
@@ -254,6 +258,7 @@ const deriveCollectionAuthor = (relativePath) => {
 
 module.exports = {
   normalizeString,
+  toForwardSlash: fwdSlash,
   normalizePath,
   normalizeAndEncodePath,
   sanitizePathComponent,

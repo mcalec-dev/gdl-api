@@ -19,5 +19,5 @@
     "config.js",
     "tasks/**/*"
   ],
-  "exclude": ["node_modules/**/*","views/**/*","public/**/*","tests/**/*"]
+  "exclude": ["node_modules/**/*","views/**/*","public/**/*","tests/**/*","dist/**/*","build/**/*"]
 }

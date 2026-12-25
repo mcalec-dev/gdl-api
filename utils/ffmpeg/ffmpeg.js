@@ -1,13 +1,20 @@
 const { spawn } = require('child_process')
-const ffmpegStatic = require(
-  // @ts-ignore - no types for ffprobe-static
-  'ffmpeg-static'
-)
 const config = require('../../config')
+
+function bundledFfmpeg() {
+  try {
+    // @ts-ignore - no types for ffmpeg-static
+    return require('ffmpeg-static')
+  } catch (error) {
+    const { code } = /** @type {NodeJS.ErrnoException} */ (error)
+    if (code !== 'MODULE_NOT_FOUND') throw error
+    return 'ffmpeg'
+  }
+}
 
 const ffmpeg = config.USE_SYSTEM_FFMPEG
   ? config.FFMPEG_PATH || 'ffmpeg'
-  : ffmpegStatic
+  : bundledFfmpeg()
 
 /**
  * @param {string[]} args

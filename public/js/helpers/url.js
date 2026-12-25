@@ -6,9 +6,7 @@
  */
 
 /**
- * Gets the configured application base path without a trailing slash.
- *
- * @returns {string} Normalized deployment base path.
+ * @returns {string}
  */
 export function getBasePath() {
   const appWindow = /** @type {AppWindow} */ (window)
@@ -18,15 +16,12 @@ export function getBasePath() {
 }
 
 /**
- * Resolves an application-relative path through the configured base path.
- *
- * @param {string} path Application-relative path.
- * @returns {string} Path suitable for navigation or fetch.
+ * @param {string} path
+ * @returns {string}
  */
 export function getAppUrl(path) {
   const appWindow = /** @type {AppWindow} */ (window)
   if (typeof appWindow.appUrl === 'function') return appWindow.appUrl(path)
-
   const basePath = getBasePath()
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   if (
@@ -40,30 +35,24 @@ export function getAppUrl(path) {
 }
 
 /**
- * Resolves a path against the current origin.
- *
- * @param {string} path Application-relative path.
- * @returns {string} Absolute application URL.
+ * @param {string} path
+ * @returns {string}
  */
 export function getAbsoluteAppUrl(path) {
   return new URL(getAppUrl(path), window.location.origin).toString()
 }
 
 /**
- * Builds a URL and applies a set of query parameters.
- *
- * @param {string | URL} url Base URL.
- * @param {Record<string, unknown>} [params] Query parameters.
- * @returns {string | null} Complete URL, or null when the input is invalid.
+ * @param {string | URL} url
+ * @param {Record<string, unknown>} [params]
+ * @returns {string | null}
  */
 export function constructURL(url, params = {}) {
   if (!url) return null
-
   try {
     const target = new URL(String(url), window.location.origin)
     for (const [key, value] of Object.entries(params)) {
       if (!key) continue
-
       if (Array.isArray(value)) {
         const joined = value
           .filter((item) => item !== null && item !== undefined)

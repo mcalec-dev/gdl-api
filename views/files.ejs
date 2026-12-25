@@ -12,7 +12,7 @@
       </h1>
       <div id="file-browser" class="file-browser w-full">
         <div id="sort-toolbar" class="invisible mb-4 rounded-lg border border-white/20 bg-black/80 p-3"></div>
-        <div id="file-list" class="masonry-grid">
+        <div id="file-list" role="group" aria-label="Files" tabindex="-1" class="masonry-grid">
           <div class="loading fixed left-1/2 top-1/2 min-w-[180px] max-w-[320px] p-4 bg-black/80 select-none rounded-xl text-white border border-white/20 text-center transform -translate-x-1/2 -translate-y-1/2 z-50 cursor-not-allowed">
             Loading...
           </div>
@@ -21,10 +21,10 @@
     </div>
     <div id="pagination-controls" class="fixed bottom-4 z-20 flex flex-row h-auto w-auto items-center justify-center gap-3 rounded-xl border border-white/20 px-5 py-4 shadow-2xl backdrop-blur-md sm:w-full md:max-w-fit bg-black/80" hidden>
       <button id="pager-prev" class="flex items-center justify-center rounded border border-white/20 px-3 py-2 font-semibold text-white fill-white stroke-white shadow-2xl backdrop-blur-md transition" title="Previous Page"></button>
-      <span id="pager-current" class="flex pointer-events-none text-white select-none">Page 0</span>
+      <span id="pager-current" role="status" class="flex pointer-events-none text-white select-none">Page 0</span>
       <button id="pager-next" class="button flex items-center justify-center rounded border border-white/20 px-3 py-2 font-semibold text-white fill-white stroke-white shadow-2xl backdrop-blur-md transition" title="Next Page"></button>
     </div>
-    <script type="module" src="<%= basePath || '' %>/js/min/files.js"></script>
+    <%- include('partials/vite-entry', { entry: 'files' }) %>
     <%- include('partials/bg') %>
   </body>
 </html>

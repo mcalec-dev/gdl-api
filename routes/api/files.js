@@ -1,277 +1,65 @@
 const router = require('express').Router()
 const path = require('path')
+const contentDisposition = require('content-disposition')
 const { requireRole } = require('../../utils/authUtils')
 const fs = require('fs').promises
 const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
-const { BASE_DIR, PAGINATION_LIMIT, TRANSCODE_VIDEO, TRANSCODE_AUDIO } =
+const { BASE_DIR, MAX_SCALE, TRANSCODE_VIDEO, TRANSCODE_AUDIO } =
   /** @type {any} */ (require('../../config'))
-const {
-  isExcluded,
-  sortContents,
-  parseSortQuery,
-  formatListingEntry,
-  mapWithConcurrency,
-} = require('../../utils/file/listing.js')
+const { isExcluded } = require('../../utils/file/listing.js')
 const {
   isDocFile,
   isImageFile,
   isVideoFile,
   isAudioFile,
   isSwfFile,
-  allowedQualityParams,
+  isValidQuality,
   isValidKernel,
 } = require('../../utils/file/typeGuards.js')
 const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy.js')
+const { getTranscodeOptions } = require('../../utils/video/convert.js')
+const { streamTranscodedMedia } = require('../../utils/video/stream.js')
 const {
-  getTranscodeOptions,
-  convertVideo,
-  convertAudio,
-  getMimeType: getConvertMimeType,
-} = require('../../utils/video/convert.js')
-const {
-  maybeUpsertAccessed,
+  upsertAccessedItem,
   deleteEntry,
 } = require('../../utils/file/upsert.js')
-const { batchFetchFileMetadata } = require('../../utils/file/metadataCache.js')
 const {
-  getCachedPaginationResult,
-  setCachedPaginationResult,
-} = require('../../utils/file/paginationCache.js')
-const { safePath, validateRequestParams } = require('../../utils/pathUtils')
+  parseCacheQuery,
+  sendDirectoryListing,
+} = require('../../utils/file/listingResponse.js')
+const {
+  safePath,
+  validateRequestParams,
+  toForwardSlash,
+} = require('../../utils/pathUtils')
 const { resizeImage } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
-
-/** @param {Array<Record<string, any>>} entries */
-function listingETag(entries) {
-  return entries.reduce((latest, entry) => {
-    const modified = entry?.modified ? new Date(entry.modified).getTime() : 0
-    return Math.max(latest, Number.isFinite(modified) ? modified : 0)
-  }, 0)
-}
-
-/**
- * @param {import('express').Response} res
- * @param {number} totalCount
- * @param {number} page
- * @param {number} limit
- * @returns {void}
- */
-function setPaginationHeaders(res, totalCount, page, limit) {
-  const safeTotal = Number.isFinite(totalCount) ? Math.max(0, totalCount) : 0
-  const safePage = Number.isFinite(page) && page > 0 ? page : 1
-  const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 1
-  const pageCount =
-    safeTotal > 0 ? Math.max(1, Math.ceil(safeTotal / safeLimit)) : 1
-  const hasMore = safeTotal > safePage * safeLimit
-  res.set('X-Total-Count', String(safeTotal))
-  res.set('X-Has-More', String(hasMore))
-  res.set('X-Page-Count', String(pageCount))
-}
-
-/**
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {string} filePath
- * @param {import('../../utils/video/convert').TranscodeOptions} options
- */
-function streamTranscodedMedia(req, res, filePath, options) {
-  const mimeType =
-    getConvertMimeType(options.container) || 'application/octet-stream'
-  const filename = `${path.basename(filePath, path.extname(filePath))}.${options.container}`
-  res.set({
-    'Content-Type': mimeType,
-    'Content-Disposition': `inline; filename="${filename}"`,
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-  })
-  const transcode =
-    options.mode === 'audio'
-      ? convertAudio(
-          filePath,
-          options.audioCodec,
-          options.container,
-          options.muxer
-        )
-      : convertVideo(
-          filePath,
-          options.videoCodec,
-          options.mode === 'video' ? 'copy' : options.audioCodec,
-          options.container,
-          options.muxer
-        )
-  const ffmpegProcess = transcode.process
-  const stream = transcode.stream
-  let aborted = false
-  const cleanup = () => {
-    if (aborted) return
-    aborted = true
-    if (ffmpegProcess && !ffmpegProcess.killed) {
-      log.debug('Client disconnected, killing FFmpeg process')
-      ffmpegProcess.kill('SIGKILL')
-    }
-  }
-  const removeListeners = () => {
-    res.off('close', cleanup)
-    req.off('close', cleanup)
-    stream.off('error', onError)
-    stream.off('end', removeListeners)
-    stream.off('close', removeListeners)
-    ffmpegProcess.off('exit', removeListeners)
-  }
-  /** @param {Error} error */
-  const onError = (error) => {
-    log.error('Error during transcoding:', error)
-    if (!res.headersSent) {
-      sendResponse(res, 500, 'Transcoding error')
-    } else {
-      res.destroy()
-    }
-  }
-  res.on('close', cleanup)
-  req.on('close', cleanup)
-  stream.on('error', onError)
-  stream.on('end', removeListeners)
-  stream.on('close', removeListeners)
-  ffmpegProcess.on('exit', removeListeners)
-  stream.pipe(res)
-}
-
-/**
- * @param {unknown} cacheQuery
- * @returns {{ isValid: boolean, useCache: boolean }}
- */
-function parseCacheQuery(cacheQuery) {
-  if (cacheQuery === undefined) {
-    return { isValid: true, useCache: true }
-  }
-  if (typeof cacheQuery !== 'string') {
-    return { isValid: false, useCache: true }
-  }
-  const normalized = cacheQuery.trim().toLowerCase()
-  if (normalized === 'true') {
-    return { isValid: true, useCache: true }
-  }
-  if (normalized === 'false') {
-    return { isValid: true, useCache: false }
-  }
-  return { isValid: false, useCache: true }
-}
+const { getFileMime } = require('../../utils/file/mimeAndHash')
+const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
 
 router.get(
   '/',
   cacheControl('privateShort'),
   requireRole('user'),
   async (req, res) => {
-    if (!req.user) {
-      return sendResponse(res, 401)
-    }
     const cacheMode = parseCacheQuery(req.query.cache)
     if (!cacheMode.isValid) {
       return sendResponse(res, 400, 'Invalid cache parameter')
     }
     try {
       const normalizedDir = path.resolve(BASE_DIR)
-      const { sortBy, direction } = parseSortQuery(req.query)
-      const limitRaw = parseInt(
-        typeof req.query.limit === 'string' ? req.query.limit : '',
-        10
-      )
-      /** @type {boolean} */
-      const hasPagination = !isNaN(limitRaw) && limitRaw > 0
-      /** @type {number | 0} */
-      const limit = hasPagination ? Math.min(limitRaw, PAGINATION_LIMIT) : 0
-      const pageRaw = hasPagination
-        ? parseInt(typeof req.query.page === 'string' ? req.query.page : '', 10)
-        : 1
-      const page =
-        hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
-      const shouldFetchMetadata = req.query.meta === 'true'
-      if (hasPagination && cacheMode.useCache) {
-        const cached = await getCachedPaginationResult(
-          normalizedDir,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata
-        )
-        if (cached) {
-          log.debug('Returning cached pagination result for root directory')
-          setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          if (checkETag(req, res, listingETag(cached.items))) return
-          return sendResponse(res, 200).json(cached.items)
-        }
-      }
       const stats = await fs.stat(normalizedDir)
       if (!stats.isDirectory()) {
         log.debug(normalizedDir, 'is not a directory')
         return sendResponse(res, 500)
       }
-      let entries = []
-      try {
-        entries = await fs.readdir(normalizedDir, { withFileTypes: true })
-        log.debug(`Found ${entries.length} entries in root directory`)
-      } catch (error) {
-        log.error('Failed to read root directory:', error)
-        return sendResponse(res, 500)
-      }
-      const allFileRelativePaths = entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => entry.name)
-      let metadataMap = {}
-      if (allFileRelativePaths.length > 0) {
-        metadataMap = await batchFetchFileMetadata(allFileRelativePaths, {
-          useCache: cacheMode.useCache,
-        })
-      }
-      const results = await mapWithConcurrency(
-        entries,
-        (entry) =>
-          formatListingEntry(
-            entry,
-            normalizedDir,
-            normalizedDir,
-            req,
-            false,
-            metadataMap
-          ),
-        8
-      )
-      const filteredResults = results.filter(Boolean)
-      const files = filteredResults.filter(
-        (entry) => entry && entry.type === 'file'
-      )
-      const sortedFiltered = sortContents(filteredResults, sortBy, direction)
-      const sortedFiles = sortContents(files, sortBy, direction)
-      let paginatedFiltered = sortedFiltered
-      let paginatedFiles = sortedFiles
-      if (hasPagination) {
-        const start = (page - 1) * limit
-        paginatedFiltered = sortedFiltered.slice(start, start + limit)
-        paginatedFiles = sortedFiles.slice(start, start + limit)
-      }
-      const responseData = req.user ? paginatedFiltered : paginatedFiles
-      if (hasPagination) {
-        setPaginationHeaders(res, sortedFiltered.length, page, limit)
-      }
-      if (hasPagination && cacheMode.useCache) {
-        await setCachedPaginationResult(
-          normalizedDir,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          responseData,
-          sortedFiltered.length
-        )
-      }
-      if (checkETag(req, res, listingETag(responseData))) return
-      return sendResponse(res, 200).json(responseData)
+      return await sendDirectoryListing(req, res, normalizedDir, {
+        useCache: cacheMode.useCache,
+        includeMime: false,
+      })
     } catch (error) {
       log.error('Error in root directory listing:', error)
       return sendResponse(res, 500)
@@ -299,16 +87,8 @@ router.get(
     }
     const { collection, author, splat } = validatedParams
     const resolvedBaseDir = path.resolve(BASE_DIR)
-    const pathComponents = [collection, author, splat]
-      .filter(Boolean)
-      .map((component) => {
-        try {
-          return decodeURIComponent(/** @type {string} */ (component))
-        } catch (error) {
-          log.error('Failed to decode URI component:', component, error)
-          return component
-        }
-      })
+    // express already decodes route params
+    const pathComponents = [collection, author, splat].filter(Boolean)
     let realPath = safePath(resolvedBaseDir, ...pathComponents)
     if (!realPath) {
       log.debug(
@@ -317,9 +97,9 @@ router.get(
       )
       return sendResponse(res, 400, 'Invalid path parameters')
     }
-    const relativePath = path
-      .relative(resolvedBaseDir, realPath)
-      .replace(/\\/g, '/')
+    const relativePath = toForwardSlash(
+      path.relative(resolvedBaseDir, realPath)
+    )
     if (await isExcluded(relativePath)) {
       log.warn('Excluded path requested:', relativePath)
       return sendResponse(res, 403, 'Access to this resource is forbidden')
@@ -353,99 +133,11 @@ router.get(
       if (!req.user) {
         return sendResponse(res, 401, 'Unauthorized')
       }
-      let entries = []
-      try {
-        entries = await fs.readdir(realPath, { withFileTypes: true })
-        log.debug(`Found ${entries.length} entries in directory`)
-      } catch (error) {
-        log.error(error)
-        return sendResponse(res, 500)
-      }
-      const { sortBy, direction } = parseSortQuery(req.query)
-      const limitRawDir = parseInt(
-        typeof req.query.limit === 'string' ? req.query.limit : '',
-        10
-      )
-      const hasPagination = !isNaN(limitRawDir) && limitRawDir > 0
-      const limit = hasPagination
-        ? Math.min(limitRawDir, PAGINATION_LIMIT)
-        : PAGINATION_LIMIT
-      const pageRaw = hasPagination
-        ? parseInt(typeof req.query.page === 'string' ? req.query.page : '', 10)
-        : 1
-      const page =
-        hasPagination && !isNaN(pageRaw) && pageRaw >= 1 ? pageRaw : 1
-      const shouldFetchMetadata = req.query.includeMetadata === 'true'
-      if (hasPagination && cacheMode.useCache) {
-        const cached = await getCachedPaginationResult(
-          realPath,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata
-        )
-        if (cached) {
-          log.debug(
-            'Returning cached pagination result for directory:',
-            relativePath
-          )
-          setPaginationHeaders(res, cached.totalCount || 0, page, limit)
-          if (checkETag(req, res, listingETag(cached.items))) return
-          return sendResponse(res, 200).json(cached.items)
-        }
-      }
-      const allFileRelativePaths = entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => {
-          const entryRelPath = path
-            .relative(resolvedBaseDir, path.join(realPath, entry.name))
-            .replace(/\\/g, '/')
-          return entryRelPath
-        })
-      let metadataMap = {}
-      if (allFileRelativePaths.length > 0) {
-        metadataMap = await batchFetchFileMetadata(allFileRelativePaths, {
-          useCache: cacheMode.useCache,
-        })
-      }
-      const formattedContents = await mapWithConcurrency(
-        entries,
-        (entry) =>
-          formatListingEntry(
-            entry,
-            realPath,
-            resolvedBaseDir,
-            req,
-            true,
-            metadataMap
-          ),
-        8
-      )
-      const validContents = formattedContents.filter(Boolean)
-      const sorted = sortContents(validContents, sortBy, direction)
-      let paginated = sorted
-      if (hasPagination) {
-        const start = (page - 1) * limit
-        paginated = sorted.slice(start, start + limit)
-      }
-      if (hasPagination) {
-        setPaginationHeaders(res, sorted.length, page, limit)
-      }
-      if (hasPagination && cacheMode.useCache) {
-        await setCachedPaginationResult(
-          realPath,
-          page,
-          limit,
-          sortBy,
-          direction,
-          shouldFetchMetadata,
-          paginated,
-          sorted.length
-        )
-      }
-      if (checkETag(req, res, listingETag(paginated))) return
-      return sendResponse(res, 200).json(paginated)
+      await upsertAccessedItem(realPath)
+      return sendDirectoryListing(req, res, realPath, {
+        useCache: cacheMode.useCache,
+        includeMime: true,
+      })
     } else {
       if (isImageFile(realPath) === true) {
         try {
@@ -474,16 +166,18 @@ router.get(
                   typeof req.query.q === 'string'
                 ? req.query.q
                 : undefined
-          const quality = allowedQualityParams(qualityParam)
-            ? typeof qualityParam === 'string'
-              ? parseFloat(qualityParam)
-              : qualityParam
-            : undefined
+          const quality =
+            qualityParam === undefined ? undefined : Number(qualityParam)
+          if (quality !== undefined && !isValidQuality(quality)) {
+            log.debug('Invalid quality parameter provided:', qualityParam)
+            return sendResponse(res, 400, 'Invalid quality parameter')
+          }
           const kernelParam = req.query.kernel
-          const kernel =
-            typeof kernelParam === 'string' && isValidKernel(kernelParam)
-              ? /** @type {keyof import('sharp').KernelEnum} */ (kernelParam)
+          const kernelName =
+            typeof kernelParam === 'string'
+              ? kernelParam.toLowerCase()
               : undefined
+          const kernel = isValidKernel(kernelName) ? kernelName : undefined
           const scaleParam =
             typeof req.query.scale === 'number' ||
             typeof req.query.scale === 'string'
@@ -492,7 +186,23 @@ router.get(
                   typeof req.query.x === 'string'
                 ? req.query.x
                 : undefined
-          const scale = parseFloat(scaleParam ?? '')
+          const scale =
+            scaleParam === undefined || scaleParam === ''
+              ? NaN
+              : Number(scaleParam)
+          // openapi checks types and names, but not negative or infinite scales
+          if (!kernel && kernelParam) {
+            log.debug('Invalid kernel parameter provided:', kernelParam)
+            return sendResponse(res, 400, 'Invalid kernel parameter')
+          }
+          if (scaleParam && (!Number.isFinite(scale) || scale < 0)) {
+            log.debug('Invalid scale parameter provided:', scaleParam)
+            return sendResponse(res, 400, 'Invalid scale parameter')
+          }
+          if (Number.isFinite(MAX_SCALE) && scale > MAX_SCALE) {
+            log.debug('Scale is above MAX_SCALE:', scale)
+            return sendResponse(res, 400, `Scale cannot be above ${MAX_SCALE}`)
+          }
           const rawParam = req.query.raw === 'true' || req.query.raw === ''
           if (rawParam && (scale || kernel || shouldConvertToGif)) {
             log.debug(
@@ -506,8 +216,8 @@ router.get(
           }
           if (rawParam) {
             log.debug('Returning raw file without modifications')
-            await maybeUpsertAccessed(realPath, false)
-            return res.sendFile(realPath)
+            await upsertAccessedItem(realPath)
+            return await sendStoredFile(res, realPath)
           }
           if (
             (!scale || scale === 100) &&
@@ -515,18 +225,8 @@ router.get(
             !quality &&
             !shouldConvertToGif
           ) {
-            await maybeUpsertAccessed(realPath, false)
-            return res.sendFile(realPath)
-          }
-          /** @type {import('../../utils/image/resize').ResizeInput} */
-          let resizeOptions = {}
-          if (!kernel && req.query.kernel) {
-            log.debug('Invalid kernel parameter provided:', req.query.kernel)
-            return sendResponse(res, 400, 'Invalid kernel parameter')
-          }
-          if (!scale && scaleParam) {
-            log.debug('Invalid scale parameter provided:', scaleParam)
-            return sendResponse(res, 400, 'Invalid scale parameter')
+            await upsertAccessedItem(realPath)
+            return await sendStoredFile(res, realPath)
           }
           if (shouldConvertToGif) {
             log.debug('Converting image to gif')
@@ -539,75 +239,44 @@ router.get(
               log.debug('Failure converting image to gif')
               return sendResponse(res, 500, 'Failed to convert image to gif')
             }
-            convertedTransformer.on('error', (error) => {
-              log.error('Error during image conversion:', error)
-              if (!res.headersSent) {
-                sendResponse(res, 500, 'Failed to convert image to gif')
-              } else {
-                res.destroy()
-              }
-            })
             const filename =
               path.basename(realPath, path.extname(realPath)) + '.gif'
+            res.type('image/gif')
             res.set({
-              'Content-Type': 'image/gif',
-              'Content-Disposition': `inline; filename="${filename}"`,
-              'Cache-Control': 'public, max-age=31536000, immutable',
+              'Content-Disposition': contentDisposition.create(filename, {
+                type: 'inline',
+              }),
+              'Cache-Control': 'no-cache',
               'X-Content-Type-Options': 'nosniff',
             })
-            await maybeUpsertAccessed(realPath, false)
-            convertedTransformer.pipe(res)
-            return
+            await upsertAccessedItem(realPath)
+            return sendImageStream(
+              res,
+              convertedTransformer,
+              'Failed to convert image to gif'
+            )
           }
-          if (scale) resizeOptions.scale = scale
-          if (kernel)
-            resizeOptions.kernel =
-              /** @type {keyof import('sharp').KernelEnum} */ (kernel)
-          if (quality) resizeOptions.quality = quality
-          if (!isNaN(scale) && scale > 0 && scale !== 100) {
-            log.debug('Resizing image with scale:', scale)
+          const resized = scale
+            ? await resizeImage(realPath, { scale, kernel, quality })
+            : undefined
+          if (resized === null) {
+            log.debug('Failure resizing image')
+            return sendResponse(res, 500, 'Failed to resize image')
           }
-          if (scale) {
-            const transformer = await resizeImage(realPath, resizeOptions)
-            if (transformer === undefined) {
-              log.debug(
-                'No resizing needed, applying metadata to original file'
-              )
-              const metadataTransformer = await applyMetadata(realPath)
-              if (metadataTransformer) {
-                res.type(path.extname(realPath).slice(1))
-                await maybeUpsertAccessed(realPath, false)
-                metadataTransformer.pipe(res)
-                return
-              } else {
-                await maybeUpsertAccessed(realPath, false)
-                return res.sendFile(realPath)
-              }
-            }
-            if (transformer) {
-              res.type(path.extname(realPath).slice(1))
-              await maybeUpsertAccessed(realPath, false)
-              transformer.pipe(res)
-              return
-            }
-            if (transformer === null) {
-              log.debug('Failure resizing image')
-              return sendResponse(res, 500, 'Failed to resize image')
-            }
-          } else {
-            log.debug('No scale parameter, applying metadata to original file')
-            const metadataTransformer = await applyMetadata(realPath)
-            if (metadataTransformer) {
-              res.type(path.extname(realPath).slice(1))
-              await maybeUpsertAccessed(realPath, false)
-              metadataTransformer.pipe(res)
-              return
-            } else {
-              await maybeUpsertAccessed(realPath, false)
-              return res.sendFile(realPath)
-            }
+          // undefined means the size stays the same, null means it failed
+          const image = resized ?? (await applyMetadata(realPath, quality))
+          await upsertAccessedItem(realPath)
+          if (!image) return await sendStoredFile(res, realPath)
+          res.type((await getFileMime(realPath)) || 'application/octet-stream')
+          return sendImageStream(
+            res,
+            image,
+            resized ? 'Failed to resize image' : 'Failed to process image'
+          )
+        } catch (/** @type {any} */ error) {
+          if (error?.status === 400) {
+            return sendResponse(res, 400, error.message)
           }
-        } catch (error) {
           log.error(error)
           return sendResponse(res, 500)
         }
@@ -638,28 +307,33 @@ router.get(
           ) {
             return sendResponse(res, 501, 'Audio transcoding is disabled')
           }
-          await maybeUpsertAccessed(realPath, false)
+          await upsertAccessedItem(realPath)
           return streamTranscodedMedia(req, res, realPath, transcodeOptions)
         } else {
           log.debug('Sending ', realPath, 'without transcoding')
-          await maybeUpsertAccessed(realPath, false)
-          return res.sendFile(realPath)
+          await upsertAccessedItem(realPath)
+          return await sendStoredFile(res, realPath)
         }
       }
       if (isDocFile(realPath)) {
         try {
-          require('mammoth')
-            .convertToHtml({
-              path: realPath,
-            })
-            .then(async (result) => {
-              const html = result.value
-              res.set('Content-Type', 'text/html; charset=utf-8')
-              res.status(200).send(html)
-              await maybeUpsertAccessed(realPath, false)
-            })
+          const result = await require('mammoth').convertToHtml({
+            path: realPath,
+          })
+          await upsertAccessedItem(realPath)
+          res.type('text/html; charset=utf-8')
+          res.set('X-Content-Type-Options', 'nosniff')
+          res.set(
+            'Content-Security-Policy',
+            "sandbox; default-src 'none'; img-src data:"
+          )
+          return res.status(200).send(result.value)
         } catch (error) {
           log.error('Error in mammoth doc conversion:', error)
+          if (res.headersSent) {
+            res.destroy()
+            return
+          }
           return sendResponse.error(res, 500, 'Error converting document')
         }
       }
@@ -667,8 +341,8 @@ router.get(
         return sendResponse(res, 501, 'SWF file handling not implemented')
       }
       try {
-        await maybeUpsertAccessed(realPath, false)
-        res.sendFile(realPath)
+        await upsertAccessedItem(realPath)
+        return await sendStoredFile(res, realPath)
       } catch (error) {
         log.error('Error in sending file:', error)
         return sendResponse(res, 500)

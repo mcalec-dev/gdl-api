@@ -25,6 +25,8 @@ module.exports = defineConfig([
         startTimeout: 'readonly',
         URLSearchParams: 'readonly',
         AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        fetch: 'readonly',
         setImmediate: 'readonly',
         clearImmediate: 'readonly',
       },
@@ -110,7 +112,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['tasks/**/*.mjs'],
+    files: ['**/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -120,5 +122,5 @@ module.exports = defineConfig([
     ...json.configs.recommended,
     files: ['**/*.json'],
   },
-  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css'] },
+  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css', '**/build/**'] },
 ])

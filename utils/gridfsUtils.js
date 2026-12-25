@@ -18,10 +18,9 @@ function toObjectId(fileId) {
 async function findFileById(fileId) {
   const bucket = requireBucket()
   const objectId = toObjectId(fileId)
-  const files = await bucket.find({ _id: objectId }).toArray()
   return {
     objectId,
-    file: files[0],
+    file: await bucket.find({ _id: objectId }).next(),
   }
 }
 function initGridFS(dbName = 'gdl') {
@@ -64,37 +63,12 @@ async function uploadFile(fileBuffer, filename, options = {}) {
     })
   } catch (error) {
     log.error('uploadFile error:', error)
+    throw error
   }
 }
-/** @param {string | import('mongodb').ObjectId} fileId */
-async function downloadFile(fileId) {
-  try {
-    const bucket = requireBucket()
-    const objectId = toObjectId(fileId)
-    const downloadStream = bucket.openDownloadStream(objectId)
-    return new Promise(
-      (
-        /** @type {(value: Buffer) => void} */ resolve,
-        /** @type {(reason?: any) => void} */ reject
-      ) => {
-        /** @type {Buffer[]} */
-        const chunks = []
-        downloadStream.on('data', (/** @type {Buffer} */ chunk) =>
-          chunks.push(chunk)
-        )
-        downloadStream.on('end', () => {
-          log.debug(`File downloaded: ${objectId}`)
-          resolve(Buffer.concat(chunks))
-        })
-        downloadStream.on('error', (/** @type {any} */ error) => {
-          log.error('Download error:', error)
-          reject(error)
-        })
-      }
-    )
-  } catch (error) {
-    log.error('downloadFile error:', error)
-  }
+/** @param {string | import('mongodb').ObjectId} fileId @returns {import('stream').Readable} */
+function downloadFile(fileId) {
+  return requireBucket().openDownloadStream(toObjectId(fileId))
 }
 /** @param {string | import('mongodb').ObjectId} fileId */
 async function getFileInfo(fileId) {
@@ -116,14 +90,9 @@ async function deleteFile(fileId) {
     log.error('deleteFile error:', error)
   }
 }
-async function listFiles(query = {}, options = {}) {
-  try {
-    const bucket = requireBucket()
-    return await bucket.find(query, options).toArray()
-  } catch (error) {
-    log.error('listFiles error:', error)
-    throw error
-  }
+/** @returns {import('mongodb').FindCursor<import('mongodb').GridFSFile>} */
+function listFiles(query = {}, options = {}) {
+  return requireBucket().find(query, options)
 }
 /** @param {string | import('mongodb').ObjectId} fileId */
 async function fileExists(fileId) {

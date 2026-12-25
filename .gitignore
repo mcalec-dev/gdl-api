@@ -2,14 +2,17 @@
 *.bak
 *.tmp
 *.env
+.env.*
+!.env.example
 *.txt
 
 .DS_Store
 Thumbs.db
 yarn.lock
-todo.md
+**/licenses.json
 
 dist/
+build/
 node_modules/
 min/
 logs/

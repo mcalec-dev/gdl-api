@@ -691,6 +691,7 @@ export async function updateSettings() {
     settingsButton.addEventListener('click', () => {
       settingsContainer.hidden = !settingsContainer.hidden
       settingsButton.hidden = settingsContainer.hidden === false
+      settingsContainer.focus()
     })
   }
   if (
@@ -698,9 +699,14 @@ export async function updateSettings() {
     settingsContainer instanceof HTMLElement &&
     settingsButton instanceof HTMLButtonElement
   ) {
-    closeSettings.addEventListener('click', () => {
+    const close = () => {
       settingsContainer.hidden = true
       settingsButton.hidden = false
+      settingsButton.focus()
+    }
+    closeSettings.addEventListener('click', close)
+    settingsContainer.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') close()
     })
   }
 }

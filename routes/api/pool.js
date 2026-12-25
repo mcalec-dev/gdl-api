@@ -16,7 +16,12 @@ const {
 } = require('../../utils/pool/helpers')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
+const {
+  PRECONDITION_FAILED,
+  createEtag,
+  getEditFilter,
+} = require('../../utils/preconditions')
+const { setPaginationHeaders } = require('../../utils/file/listingResponse')
 
 /**
  * @param {Record<string, any>} pool
@@ -83,6 +88,7 @@ router.get(
           }
         }
       )
+      setPaginationHeaders(res, result.total, result.page, result.limit)
       return sendResponse(res, 200).json(result)
     } catch (error) {
       log.error('Error retrieving pools:', error)
@@ -101,10 +107,7 @@ router.post(
       return sendResponse.error(res, 400, 'Pool name is required')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuids =
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+      const fileUuids = await resolveFileUuidsFromInput(files)
       const now = new Date()
       const createdPool = await Pool.findOneAndUpdate(
         { uuid: { $eq: uuidv4() } },
@@ -133,6 +136,8 @@ router.post(
       await cache.delPattern(
         `pool:list:${String(/** @type {any} */ (req.user)?.uuid)}:`
       )
+      res.location(`${config.BASE_PATH}/api/pool/${createdPool.uuid}`)
+      res.set('ETag', createEtag(createdPool))
       return sendResponse(res, 201).json(serializePool(createdPool))
     } catch (error) {
       log.error('Error creating pool:', error)
@@ -157,7 +162,7 @@ router.get(
       if (!pool) {
         return sendResponse.error(res, 404, 'Pool not found')
       }
-      if (checkETag(req, res, pool.modified)) return
+      res.set('ETag', createEtag(pool))
       return sendResponse(res, 200).json(serializePool(pool))
     } catch (error) {
       log.error('Error retrieving pool:', error)
@@ -166,7 +171,7 @@ router.get(
   }
 )
 
-router.put(
+router.patch(
   ['/:uuid', '/:uuid/'],
   cacheControl('noStore'),
   requireRole('user'),
@@ -201,23 +206,24 @@ router.put(
     }
     try {
       if (files !== undefined) {
-        const normalizedFileUuids = normalizeFileUuidsInput(files)
-        const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-        updateDoc.files =
-          resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+        updateDoc.files = await resolveFileUuidsFromInput(files)
       }
-      const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
-        updateDoc,
-        { returnDocument: 'after' }
-      ).lean()
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      const updatedPool = await Pool.findOneAndUpdate(filter, updateDoc, {
+        returnDocument: 'after',
+      }).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
         uuid,
         String(/** @type {any} */ (req.user)?.uuid)
       )
+      res.set('ETag', createEtag(updatedPool))
       return sendResponse(res, 200).json(serializePool(updatedPool))
     } catch (error) {
       log.error('Error updating pool:', error)
@@ -236,8 +242,13 @@ router.delete(
       return sendResponse.error(res, 400, 'Invalid UUID parameter')
     }
     try {
-      const deletedPool = await Pool.findOneAndDelete({ uuid: { $eq: uuid } })
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
+      const deletedPool = await Pool.findOneAndDelete(filter)
       if (!deletedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse.error(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
@@ -301,15 +312,14 @@ router.post(
       return sendResponse.error(res, 400, 'files must be a non-empty array')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuids =
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
+      const fileUuids = await resolveFileUuidsFromInput(files)
       if (fileUuids.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
       const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
+        filter,
         [
           {
             $set: {
@@ -327,6 +337,9 @@ router.post(
         }
       ).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(
@@ -355,18 +368,17 @@ router.delete(
       return sendResponse.error(res, 400, 'files must be a non-empty array')
     }
     try {
-      const normalizedFileUuids = normalizeFileUuidsInput(files)
-      const resolvedFileUuids = await resolveFileUuidsFromInput(files)
-      const fileUuidsToRemove = new Set(
-        resolvedFileUuids.length > 0 ? resolvedFileUuids : normalizedFileUuids
-      )
-      if (fileUuidsToRemove.size === 0) {
+      // not looked up, so files that were deleted can still be removed
+      const fileUuidsToRemove = normalizeFileUuidsInput(files)
+      if (fileUuidsToRemove.length === 0) {
         return sendResponse.error(res, 404, 'No valid files were found')
       }
+      const filter = await getEditFilter(req, Pool, uuid)
+      if (!filter) return sendResponse.error(res, 412, PRECONDITION_FAILED)
       const updatedPool = await Pool.findOneAndUpdate(
-        { uuid: { $eq: uuid } },
+        filter,
         {
-          $pull: { files: { $in: [...fileUuidsToRemove] } },
+          $pull: { files: { $in: fileUuidsToRemove } },
           $set: { modified: new Date() },
         },
         {
@@ -375,6 +387,9 @@ router.delete(
         }
       ).lean()
       if (!updatedPool) {
+        if (filter.modified) {
+          return sendResponse.error(res, 412, PRECONDITION_FAILED)
+        }
         return sendResponse.error(res, 404, 'Pool not found')
       }
       await invalidatePoolCache(

@@ -37,37 +37,19 @@
           <input type="password" id="confirm" name="confirm" required autocomplete="new-password" placeholder="Confirm your password" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-4 py-2 text-white" />
         </div>
         <div>
-          <script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js" crossorigin="anonymous"></script>
-          <div id="cf-turnstile" class="cf-turnstile w-full" data-sitekey="0x4AAAAAAAXoeQTEYHCuF4f1" data-theme="auto" data-size="flexible" data-callback="onTurnstileSuccess" data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
-          <button id="submit-btn" type="submit" class="w-full rounded bg-blue-600 py-2 font-medium text-white" hidden>
-            Register
-          </button>
-          <script type="text/javascript">
-            function onTurnstileSuccess(token) {document.getElementById('submit-btn').hidden = false;document.getElementById('cf-turnstile').hidden = true}
-            function onTurnstileError(errorCode) {console.error('Turnstile error:', errorCode);document.getElementById('submit-btn').hidden = true}
-            function onTurnstileExpired() {console.warn('Turnstile token expired');document.getElementById('submit-btn').hidden = true}
-          </script>
+          <%- include('partials/turnstile', { label: 'Register' }) %>
         </div>
       </form>
-      <div id="loading" class="mt-4 text-center text-gray-300" hidden>
+      <div id="loading" role="status" class="mt-4 text-center text-gray-300" hidden>
         Registering...
       </div>
-      <div id="error" class="error-message mb-4 text-center text-red-500" hidden></div>
+      <div id="error" role="alert" class="error-message mb-4 text-center text-red-500" hidden></div>
       <div class="flex items-center justify-center py-5">
         <span class="text-sm text-gray-400">
           or
         </span>
       </div>
-      <div class="flex flex-row w-full items-center justify-center gap-2">
-        <a href="<%= basePath || '' %>/api/auth/provider/login/discord" class="flex w-fit items-center justify-center gap-2 rounded bg-[#5662f6] px-3 py-2 font-medium text-white">
-          <img src="<%= basePath || '' %>/svg/discord.svg" alt="Discord" class="invert h-5 w-5" />
-          Register with Discord
-        </a>
-        <a href="<%= basePath || '' %>/api/auth/provider/login/github" class="flex w-fit items-center justify-center gap-2 rounded bg-[#212830] px-3 py-2 font-medium text-white">
-          <img src="<%= basePath || '' %>/svg/github.svg" alt="GitHub" class="h-5 w-5" />
-          Register with GitHub
-        </a>
-      </div>
+      <%- include('partials/provider-buttons', { label: 'Register' }) %>
       <div class="mt-5 text-center">
         <p class="text-white">
           Already have an account?
@@ -78,7 +60,7 @@
         </p>
       </div>
     </div>
-    <script type="module" src="<%= basePath || '' %>/js/min/register.js"></script>
+    <%- include('partials/vite-entry', { entry: 'register' }) %>
     <%- include('partials/bg') %>
   </body>
 </html>

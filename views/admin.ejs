@@ -8,10 +8,10 @@
       <h1 id="title" class="mb-6 text-center text-3xl font-light capitalize text-white sm:mb-8">
         <%= currentPage %>
       </h1>
-      <div id="loading" class="text-center text-gray-300">
+      <div id="loading" role="status" class="text-center text-gray-300">
         Loading...
       </div>
-      <div id="error" class="error-message mb-4 text-center text-red-500" style="display: none"></div>
+      <div id="error" role="alert" class="error-message mb-4 text-center text-red-500" style="display: none"></div>
       <div id="dashboard-content" class="space-y-4 text-white">
         <div id="overview" class="mb-8">
           <h2 class="mb-2 text-2xl font-semibold">
@@ -81,10 +81,10 @@
             Announcements
           </h2>
           <form id="announcement-form" class="flex w-full flex-col items-center gap-3">
-            <input type="text" id="announcement-title-input" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-base text-white backdrop-blur-lg" placeholder="Enter title" />
-            <textarea id="announcement-message-input" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-base text-white backdrop-blur-lg" placeholder="Enter message" rows="3"></textarea>
+            <input type="text" id="announcement-title-input" aria-label="Title" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-base text-white backdrop-blur-lg" placeholder="Enter title" />
+            <textarea id="announcement-message-input" aria-label="Message" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-base text-white backdrop-blur-lg" placeholder="Enter message" rows="3"></textarea>
             <div class="flex w-full flex-row gap-3">
-              <select id="announcement-severity-input" class="flex-1 rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-white">
+              <select id="announcement-severity-input" aria-label="Severity" class="flex-1 rounded border border-white/20 bg-[#1f1f1f] px-3 py-2 text-white">
                 <option value="info">
                   Info
                 </option>
@@ -104,7 +104,7 @@
         </div>
       </div>
     </div>
-    <script type="module" src="<%= basePath || '' %>/js/min/admin.js"></script>
+    <%- include('partials/vite-entry', { entry: 'admin' }) %>
     <%- include('partials/bg') %>
   </body>
 </html>

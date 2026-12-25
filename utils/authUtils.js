@@ -1,22 +1,10 @@
 const crypto = require('node:crypto')
 const log = require('./logHandler')
 const User = require('../models/User')
+const sendResponse = require('./resUtils')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
 
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
-const oauthStateStore = new Map()
-
-/**
- * @typedef {object} OAuthStateRecord
- * @property {string} token
- * @property {string} sessionId
- * @property {string} provider
- * @property {'login' | 'link'} action
- * @property {string} [userId]
- * @property {number} createdAt
- * @property {number} expiresAt
- * @property {boolean} used
- */
 
 /** @param {any} user */
 function serializePublicUser(user) {
@@ -32,72 +20,60 @@ function serializePublicUser(user) {
   }
 }
 
-/** @param {{sessionId: string, provider: string, action?: 'login'|'link', userId?: string, expiresInMs?: number}} input */
-function createOAuthState({
-  sessionId,
-  provider,
-  action = 'login',
-  userId,
-  expiresInMs = OAUTH_STATE_TTL_MS,
-}) {
-  if (!sessionId || !provider || !['login', 'link'].includes(action)) {
-    throw new TypeError('Invalid OAuth state parameters')
-  }
-  const token = crypto.randomBytes(32).toString('hex')
-  const now = Date.now()
-  const record = {
-    token,
-    sessionId,
+/**
+ * Creates a single use state and saves it in the visitor's session.
+ *
+ * @param {import('express').Request} req
+ * @param {{provider: string, action: 'login' | 'link', userId?: string}} input
+ * @param {string} codeVerifier PKCE secret, sent when the code is exchanged
+ * @returns {Promise<string>}
+ */
+async function createOAuthState(
+  req,
+  { provider, action, userId },
+  codeVerifier
+) {
+  const state = crypto.randomBytes(32).toString('hex')
+  // visitors who never finish logging in should not leave long lived sessions
+  if (!req.user) req.session.cookie.maxAge = OAUTH_STATE_TTL_MS
+  req.session.oauthState = {
+    state,
     provider,
     action,
     userId,
-    createdAt: now,
-    expiresAt: now + expiresInMs,
-    used: false,
+    codeVerifier,
+    expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
   }
-  oauthStateStore.set(token, record)
-  return token
+  await saveSession(req)
+  return state
 }
 
-/** @param {{sessionId: string, provider: string, state?: string, action?: 'login'|'link', expectedUserId?: string}} input */
-function consumeOAuthState({
-  sessionId,
-  provider,
-  state,
-  action = 'login',
-  expectedUserId,
-}) {
-  if (!state || typeof state !== 'string') return null
-  const record = oauthStateStore.get(state)
-  if (!record) return null
-  if (record.sessionId !== sessionId) return null
-  if (record.provider !== provider) return null
-  if (record.action !== action) return null
-  if (record.used) return null
-  if (record.expiresAt <= Date.now()) {
-    oauthStateStore.delete(state)
+/**
+ * Checks the callback state against the session and removes it so it cannot be
+ * used again.
+ *
+ * @param {import('express').Request} req
+ * @param {string} provider
+ * @returns {Promise<import('express-session').OAuthState | null>}
+ */
+async function consumeOAuthState(req, provider) {
+  const record = req.session?.oauthState
+  if (!record || req.query.state !== record.state) return null
+  delete req.session.oauthState
+  await saveSession(req)
+  if (record.provider !== provider || record.expiresAt <= Date.now()) {
     return null
   }
-  if (typeof expectedUserId === 'string' && record.userId !== expectedUserId) {
-    oauthStateStore.delete(state)
-    return null
-  }
-  record.used = true
-  oauthStateStore.delete(state)
-  return {
-    token: record.token,
-    sessionId: record.sessionId,
-    provider: record.provider,
-    action: record.action,
-    userId: record.userId,
-  }
+  return record
 }
 
-/** @param {import('express').Response} res @param {number} status @param {string} message */
-function sendAuthError(res, status, message) {
-  return res.status(status).json({
-    message,
-    status,
+/**
+ * @param {import('express').Request} req
+ * @returns {Promise<void>}
+ */
+function saveSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.save((error) => (error ? reject(error) : resolve()))
   })
 }
 
@@ -116,7 +92,7 @@ function requireRole(role) {
     const reqAny = /** @type {any} */ (req)
     if (!req.user || !req.isAuthenticated()) {
       log.warn('Unauthorized access attempt')
-      return sendAuthError(res, 401, 'Unauthorized')
+      return sendResponse(res, 401, 'Unauthorized')
     }
     if (userHasRole(req.user, role)) {
       log.debug(`${reqAny.user?.username || 'unknown'} has role(s):`, role)
@@ -126,7 +102,7 @@ function requireRole(role) {
       `${reqAny.user?.username || 'unknown'}, doesn't have role(s):`,
       role
     )
-    return sendAuthError(res, 403, 'Forbidden')
+    return sendResponse(res, 403, 'Forbidden')
   }
 }
 
@@ -145,7 +121,7 @@ function requireAnyRole(roles) {
       return next()
     }
     log.warn('User does not have any of the roles:' + requiredRoles.join(','))
-    return sendAuthError(res, 403, 'Forbidden')
+    return sendResponse(res, 403, 'Forbidden')
   }
 }
 
@@ -154,25 +130,25 @@ function requireAuth(req, res, next) {
   const reqAny = /** @type {any} */ (req)
   if (!req.isAuthenticated()) {
     log.warn('Unauthorized access attempt: user not authenticated via passport')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (!req.user) {
     log.warn('Unauthorized access attempt: no user object in request')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (!req.session) {
     log.warn(
       'Unauthorized access attempt: no session found for user:',
       reqAny.user?.username || 'unknown'
     )
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   if (
     reqAny.session?.expires &&
     new Date(reqAny.session.expires) < new Date()
   ) {
     log.warn('Session expired for user:', reqAny.user?.username || 'unknown')
-    return sendAuthError(res, 401, 'Unauthorized')
+    return sendResponse(res, 401, 'Unauthorized')
   }
   log.debug(
     'User,',
@@ -218,10 +194,7 @@ async function enforceActiveSession(req, res, next) {
     }
     const rejectSession = () => {
       res.clearCookie('connect.sid', { path: '/' })
-      return res.status(401).json({
-        status: 401,
-        message: 'Session expired or revoked',
-      })
+      return sendResponse(res, 401, 'Session expired or revoked')
     }
     if (!req.session) {
       return rejectSession()
