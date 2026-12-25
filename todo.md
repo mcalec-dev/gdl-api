@@ -86,7 +86,7 @@
 
 ## standards compliance
 
-from the iso/rfc review. the page csp, bearer tokens, and the two plain text errors are already listed in this file
+from the iso/rfc review. the page csp and bearer tokens are already listed in this file
 
 ### fix first
 
@@ -141,9 +141,6 @@ these are unused or have no effect, but some are still relevant and removing the
 ### merge duplicates
 
 - root and folder listings in `routes/api/files.js`, about 110 nearly identical lines each (biggest win, after the tests)
-- the resize and metadata branches in `routes/api/files.js`, both already send through `sendImageStream`
-- the provider check (four times) and scope options (twice) in `routes/api/auth/provider.js` (later version, needs a real oauth login to test)
-  - its two plain text errors should use `sendResponse.error` like the rest of the api
 
 ### planned
 
