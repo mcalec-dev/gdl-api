@@ -184,14 +184,17 @@ function renderEditor(item, announcement) {
   const title = document.createElement('input')
   title.type = 'text'
   title.value = announcement.title
+  title.setAttribute('aria-label', 'Title')
   title.className =
     'flex w-full px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   const message = document.createElement('textarea')
   message.value = announcement.message
   message.rows = 2
+  message.setAttribute('aria-label', 'Message')
   message.className =
     'flex w-full px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   const severity = document.createElement('select')
+  severity.setAttribute('aria-label', 'Severity')
   severity.className =
     'flex px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   for (const optionValue of /** @type {AnnouncementSeverity[]} */ ([
@@ -210,7 +213,7 @@ function renderEditor(item, announcement) {
   const save = document.createElement('button')
   save.type = 'button'
   save.className =
-    'px-2 py-1 bg-green-600 text-white rounded items-center text-center'
+    'px-2 py-1 bg-green-700 text-white rounded items-center text-center'
   save.textContent = 'Save'
   save.addEventListener('click', () => {
     void saveAnnouncement(
@@ -227,10 +230,13 @@ function renderEditor(item, announcement) {
     'px-2 py-1 bg-gray-600 text-white rounded items-center text-center'
   cancel.textContent = 'Cancel'
   cancel.addEventListener('click', () => {
-    item.replaceWith(createAnnouncementItem(announcement))
+    const restored = createAnnouncementItem(announcement)
+    item.replaceWith(restored)
+    restored.querySelector('button')?.focus()
   })
   actions.append(save, cancel)
   item.append(title, message, severity, actions)
+  title.focus()
 }
 
 /**

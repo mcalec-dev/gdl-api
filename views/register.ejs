@@ -40,10 +40,10 @@
           <%- include('partials/turnstile', { label: 'Register' }) %>
         </div>
       </form>
-      <div id="loading" class="mt-4 text-center text-gray-300" hidden>
+      <div id="loading" role="status" class="mt-4 text-center text-gray-300" hidden>
         Registering...
       </div>
-      <div id="error" class="error-message mb-4 text-center text-red-500" hidden></div>
+      <div id="error" role="alert" class="error-message mb-4 text-center text-red-500" hidden></div>
       <div class="flex items-center justify-center py-5">
         <span class="text-sm text-gray-400">
           or

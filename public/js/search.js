@@ -97,6 +97,7 @@ function createResultCard(result) {
       video.src = rawUrl
       video.controls = true
       video.preload = 'metadata'
+      video.setAttribute('aria-label', name)
       video.className = 'w-full h-full object-contain select-none'
       preview.appendChild(video)
     } else if (kind === 'audio') {
@@ -104,6 +105,7 @@ function createResultCard(result) {
       audio.src = rawUrl
       audio.controls = true
       audio.preload = 'metadata'
+      audio.setAttribute('aria-label', name)
       audio.className = 'w-full h-full object-contain select-none'
       preview.appendChild(audio)
     } else if (kind === 'image') {
@@ -156,6 +158,7 @@ function createResultCard(result) {
       'inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-sm rounded',
       `View ${type}`
     )
+    link.setAttribute('aria-label', `View ${type} ${name}`)
     link.href = destination
     link.target = '_blank'
     link.rel = 'noopener noreferrer'

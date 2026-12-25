@@ -15,51 +15,51 @@
             Search
           </button>
         </div>
-        <div class="mt-4 flex justify-center gap-4">
+        <div class="mt-4 flex flex-wrap justify-center gap-4">
           <label class="inline-flex cursor-pointer items-center">
             <input type="radio" name="searchType" value="all" class="peer sr-only" checked />
-            <div class="h-4 w-4 rounded-full border-2 border-gray-400 peer-checked:border-4 peer-checked:border-blue-500"></div>
+            <div class="h-4 w-4 rounded-full border-2 border-gray-400 outline-offset-2 outline-white peer-focus-visible:outline-2 peer-checked:border-4 peer-checked:border-blue-500"></div>
             <span class="ml-2 text-gray-300">
               All
             </span>
           </label>
           <label class="inline-flex cursor-pointer items-center">
             <input type="radio" name="searchType" value="file" class="peer sr-only" />
-            <div class="h-4 w-4 rounded-full border-2 border-gray-400 peer-checked:border-4 peer-checked:border-blue-500"></div>
+            <div class="h-4 w-4 rounded-full border-2 border-gray-400 outline-offset-2 outline-white peer-focus-visible:outline-2 peer-checked:border-4 peer-checked:border-blue-500"></div>
             <span class="ml-2 text-gray-300">
               Files
             </span>
           </label>
           <label class="inline-flex cursor-pointer items-center">
             <input type="radio" name="searchType" value="directory" class="peer sr-only" />
-            <div class="h-4 w-4 rounded-full border-2 border-gray-400 peer-checked:border-4 peer-checked:border-blue-500"></div>
+            <div class="h-4 w-4 rounded-full border-2 border-gray-400 outline-offset-2 outline-white peer-focus-visible:outline-2 peer-checked:border-4 peer-checked:border-blue-500"></div>
             <span class="ml-2 text-gray-300">
               Directories
             </span>
           </label>
           <label class="inline-flex cursor-pointer items-center">
             <input type="radio" name="searchType" value="uuid" class="peer sr-only" />
-            <div class="h-4 w-4 rounded-full border-2 border-gray-400 peer-checked:border-4 peer-checked:border-blue-500"></div>
+            <div class="h-4 w-4 rounded-full border-2 border-gray-400 outline-offset-2 outline-white peer-focus-visible:outline-2 peer-checked:border-4 peer-checked:border-blue-500"></div>
             <span class="ml-2 text-gray-300">
               UUID
             </span>
           </label>
           <label class="inline-flex cursor-pointer items-center">
             <input type="radio" name="searchType" value="hash" class="peer sr-only" />
-            <div class="h-4 w-4 rounded-full border-2 border-gray-400 peer-checked:border-4 peer-checked:border-blue-500"></div>
+            <div class="h-4 w-4 rounded-full border-2 border-gray-400 outline-offset-2 outline-white peer-focus-visible:outline-2 peer-checked:border-4 peer-checked:border-blue-500"></div>
             <span class="ml-2 text-gray-300">
               Hash
             </span>
           </label>
         </div>
       </div>
-      <div id="loading" class="mt-4 hidden py-4 text-center text-xl text-white">
+      <div id="loading" role="status" class="mt-4 py-4 text-center text-xl text-white" hidden>
         Searching...
       </div>
-      <div id="noResults" class="hidden py-10 text-center text-lg text-gray-400">
+      <div id="noResults" role="status" class="py-10 text-center text-lg text-gray-400" hidden>
         No results found.
       </div>
-      <div id="searchInfo" class="mx-auto my-4 hidden max-w-max rounded border border-white/20 px-4 py-2 text-center text-white backdrop-blur-lg"></div>
+      <div id="searchInfo" role="status" class="mx-auto my-4 max-w-max rounded border border-white/20 px-4 py-2 text-center text-white backdrop-blur-lg" hidden></div>
       <div id="results" class="grid grid-cols-1 gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"></div>
     </div>
     <%- include('partials/vite-entry', { entry: 'search' }) %>

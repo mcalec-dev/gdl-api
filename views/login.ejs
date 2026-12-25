@@ -8,7 +8,7 @@
       <h1 id="title" class="mb-8 text-center text-3xl font-light capitalize text-white">
         <%= currentPage %>
       </h1>
-      <div id="error" class="error-message mb-4 text-center text-red-500" hidden></div>
+      <div id="error" role="alert" class="error-message mb-4 text-center text-red-500" hidden></div>
       <form id="loginForm" class="space-y-3">
         <div>
           <label for="username" class="mb-1 block text-gray-300">
@@ -26,7 +26,7 @@
           <%- include('partials/turnstile', { label: 'Login' }) %>
         </div>
       </form>
-      <div id="loading" class="mt-4 text-center text-gray-300" hidden>
+      <div id="loading" role="status" class="mt-4 text-center text-gray-300" hidden>
         Logging in...
       </div>
       <div class="flex items-center justify-center py-5">
