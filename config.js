@@ -157,17 +157,36 @@ const settings = z.object({
   DISCORD_CLIENT_SECRET: trimmed.optional(),
   GITHUB_CLIENT_ID: trimmed.optional(),
   GITHUB_CLIENT_SECRET: trimmed.optional(),
+  TURNSTILE_ENABLED: boolean.default(false),
+  TURNSTILE_SITE_KEY: trimmed.optional(),
+  TURNSTILE_SECRET_KEY: trimmed.optional(),
 })
 
-const schema = settings.refine(
-  ({ NODE_ENV, HOST }) => NODE_ENV !== 'production' || HOST,
-  {
-    path: ['HOST'],
-    error: 'is required in production',
-    // report it together with the other problems
-    when: () => true,
-  }
-)
+/** @param {string} name @param {string} error */
+const missing = (name, error) => ({
+  path: [name],
+  error,
+  // report it together with the other problems
+  when: () => true,
+})
+
+const TURNSTILE_KEY = 'is required when TURNSTILE_ENABLED is true'
+
+const schema = settings
+  .refine(
+    ({ NODE_ENV, HOST }) => NODE_ENV !== 'production' || HOST,
+    missing('HOST', 'is required in production')
+  )
+  .refine(
+    ({ TURNSTILE_ENABLED, TURNSTILE_SITE_KEY }) =>
+      !TURNSTILE_ENABLED || TURNSTILE_SITE_KEY,
+    missing('TURNSTILE_SITE_KEY', TURNSTILE_KEY)
+  )
+  .refine(
+    ({ TURNSTILE_ENABLED, TURNSTILE_SECRET_KEY }) =>
+      !TURNSTILE_ENABLED || TURNSTILE_SECRET_KEY,
+    missing('TURNSTILE_SECRET_KEY', TURNSTILE_KEY)
+  )
 
 function loadConfig() {
   // a blank value counts as missing
