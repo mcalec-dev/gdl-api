@@ -58,6 +58,20 @@
   - implement token expiration, scopes, and revocation
   - add `bearerAuth` to the OpenAPI security schemes while retaining `cookieAuth`
 
+- lucide icons bundled by vite, today 28 hand-copied icons are fetched from `public/icons.json` at runtime:
+  - add `lucide` as a dev dependency and import icons by name (`import { Folder } from 'lucide'`), only the used ones are bundled (19 icons are 1 KB gzipped) and a misspelled name fails the build
+    - never import the full `icons` object (110 KB gzipped), and use the current names instead of aliases (`House`, not `Home`)
+  - add `iconSvg()` in `public/js/helpers/icons.js`, it returns the svg as a string without `width` and `height` and with stroke width 1.5, the lucide defaults would overflow the context menu
+  - set `build.license` in `vite.config.mjs`, minifying removes the lucide license notice
+  - replace `loadIcons()` in `files.js` and `random.js` with direct imports
+  - keep the 28 announcement shortcodes like `:home:` in a `Map` in `public/js/helpers/shortcodes.js`, they are typed at runtime so vite can't find them
+    - to decide: allow every lucide name instead, with a 110 KB download only when an announcement uses a shortcode
+  - fill the menu and settings buttons from `navbar.js` and `settings.js`, vite does not process the ejs views
+    - to decide: a gear for the settings button instead of the info icon
+  - fix the image viewer buttons, all six have been blank since v0.8.3 (`eed4bc5`), and give them an `aria-label`
+  - then remove `public/icons.json`, `getIcons()`, and `getIconAlias()`, confirm first since `/icons.json` is a public url (breaking change)
+  - verify the files, random, and viewer pages, the context menu, unknown shortcodes and times like `10:30:45`, the vite dev server, and `BASE_PATH`
+
 - content security policy for the site pages, today they only send an empty report-only header:
   - remove `lucide@latest` (unpkg) from `views/partials/head.ejs`, every page loads it and nothing uses it
   - host `oneko.js` with the site instead of loading it from sleepie.uk
