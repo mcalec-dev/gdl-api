@@ -284,20 +284,6 @@ async function initApp() {
   )
   app.use(express.urlencoded({ extended: true }))
   app.use(express.json())
-  app.use(
-    rateLimit({
-      windowMs: RATE_LIMIT_WINDOW,
-      max: RATE_LIMIT_MAX,
-      standardHeaders: true,
-      legacyHeaders: false,
-      handler: (req, res, next, options) =>
-        sendResponse.error(res, options.statusCode, options.message),
-      validate: {
-        trustProxy: true,
-        xForwardedForHeader: true,
-      },
-    })
-  )
   if (NODE_ENV === 'development' || NODE_ENV === 'testing') {
     morganBody(app, {
       noColors: false,
@@ -329,6 +315,21 @@ async function initApp() {
     })
   )
   app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')))
+  // below the static files, a page loads dozens of them
+  app.use(
+    rateLimit({
+      windowMs: RATE_LIMIT_WINDOW,
+      max: RATE_LIMIT_MAX,
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (req, res, next, options) =>
+        sendResponse.error(res, options.statusCode, options.message),
+      validate: {
+        trustProxy: true,
+        xForwardedForHeader: true,
+      },
+    })
+  )
   app.get(
     `${BASE_PATH}/sitemap.xml`,
     cacheControl('publicStatic'),
