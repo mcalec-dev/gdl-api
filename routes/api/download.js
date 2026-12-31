@@ -7,6 +7,8 @@ const path = require('path')
 const sendResponse = require('../../utils/resUtils')
 const { cacheControl } = require('../../utils/cacheControl')
 const { normalizeMimeType } = require('../../utils/file/mimeAndHash')
+const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy')
+const { BASE_DIR } = /** @type {any} */ (require('../../config'))
 
 /**
  * @param {import('express').Request} req
@@ -35,6 +37,15 @@ async function handleDownload(req, res) {
     } catch (error) {
       log.error('File not accessible:', filePath, error)
       return sendResponse.error(res, 404, 'File not accessible')
+    }
+    // the record may be older than the rules about what can be served
+    if (!(await isAllowedFilesystemEntry(filePath, BASE_DIR))) {
+      log.warn('Download refused:', filePath)
+      return sendResponse.error(
+        res,
+        403,
+        'Access to this resource is forbidden'
+      )
     }
     res.attachment(file.name)
     res.type(
