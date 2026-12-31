@@ -5,7 +5,7 @@ module.exports = mongoose.model(
   new mongoose.Schema(
     {
       username: { type: String, required: true, unique: true, index: true },
-      email: { type: String, required: false, unique: true, index: true },
+      email: { type: String, required: false },
       password: { type: String, required: false, index: true },
       roles: { type: Array, required: true, index: true },
       created: { type: Date, required: true, index: true },
@@ -21,7 +21,7 @@ module.exports = mongoose.model(
       },
       sessions: [
         {
-          uuid: { type: String, required: true, index: true, unique: true },
+          uuid: { type: String, required: true, index: true },
           created: { type: Date, required: true, index: true },
           modified: { type: Date, required: true, index: true },
           expires: { type: Date, required: true, index: true },
@@ -46,5 +46,8 @@ module.exports = mongoose.model(
       uuid: { type: String, required: true, index: true, unique: true },
     },
     { suppressReservedKeysWarning: true, versionKey: false }
+  ).index(
+    { email: 1 },
+    { unique: true, partialFilterExpression: { email: { $gt: '' } } }
   )
 )
