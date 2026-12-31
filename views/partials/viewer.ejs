@@ -1,32 +1,32 @@
 <div id="file-viewer" role="dialog" aria-modal="true" aria-label="File viewer" class="fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-lg" hidden>
   <div id="viewer-buttons" class="z-50 absolute right-4 top-4 flex flex-row-reverse gap-3 justify-center items-center">
-    <button id="close-popup" type="button" aria-label="Close" class="flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-4 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+    <button id="close-popup" type="button" aria-label="Close" class="flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-4 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
       <span class="w-5 h-5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M18 6l-12 12" /><path d="M6 6l12 12" /></svg>
       </span>
     </button>
-    <button id="open-new-tab" type="button" aria-label="Open in new tab" class="flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+    <button id="open-new-tab" type="button" aria-label="Open in new tab" class="flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
       <span class="w-5 h-5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6" /><path d="M11 13l9 -9" /><path d="M15 4h5v5" /></svg>
       </span>
     </button>
-    <button id="download-file" type="button" aria-label="Download" class="flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+    <button id="download-file" type="button" aria-label="Download" class="flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
       <span class="w-5 h-5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" /></svg>
       </span>
     </button>
-    <button id="copy-link" type="button" aria-label="Copy link" class="flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+    <button id="copy-link" type="button" aria-label="Copy link" class="flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
       <span class="w-5 h-5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" /></svg>
       </span>
     </button>
   </div>
-  <button id="next-image" type="button" aria-label="Next file" class="z-50 absolute right-4 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+  <button id="next-image" type="button" aria-label="Next file" class="z-50 absolute right-4 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
     <span class="w-5 h-5">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 6l6 6l-6 6" /></svg>
     </span>
   </button>
-  <button id="prev-image" type="button" aria-label="Previous file" class="z-50 absolute left-4 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/20 bg-black/20 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
+  <button id="prev-image" type="button" aria-label="Previous file" class="z-50 absolute left-4 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white/20 bg-black/60 p-3 text-white fill-white stroke-white shadow-lg backdrop-blur-md align-middle text-center">
     <span class="w-5 h-5">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M15 6l-6 6l6 6" /></svg>
     </span>
