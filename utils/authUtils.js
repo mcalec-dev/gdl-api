@@ -2,7 +2,11 @@ const crypto = require('node:crypto')
 const log = require('./logHandler')
 const User = require('../models/User')
 const sendResponse = require('./resUtils')
-const { countActiveSessions: countStoreSessions } = require('./sessionStore')
+const {
+  countActiveSessions: countStoreSessions,
+  getCookieMaxAgeMs,
+  getSessionRefreshMs,
+} = require('./sessionStore')
 const { createRateLimit } = require('./rateLimit')
 const { LOGIN_FAILURE_MAX, LOGIN_FAILURE_WINDOW } = /** @type {any} */ (
   require('../config')
@@ -193,6 +197,33 @@ function requireAuth(req, res, next) {
 }
 
 /**
+ * Moves a session's stored expiry along with its rolling cookie.
+ *
+ * @param {string} userUuid
+ * @param {{ uuid: string, expires: Date }} session
+ */
+async function extendSession(userUuid, session) {
+  const now = Date.now()
+  const expires = now + getCookieMaxAgeMs()
+  // not on every request, each extension is a write
+  if (expires - session.expires.getTime() < getSessionRefreshMs()) return
+  try {
+    await User.updateOne(
+      { uuid: { $eq: userUuid }, 'sessions.uuid': { $eq: session.uuid } },
+      {
+        $set: {
+          'sessions.$.expires': new Date(expires),
+          'sessions.$.modified': new Date(now),
+        },
+      }
+    )
+  } catch (error) {
+    // the session is still valid, so the request goes on
+    log.warn('Failed to extend a session:', error)
+  }
+}
+
+/**
  * @type {import('express').RequestHandler}
  */
 async function enforceActiveSession(req, res, next) {
@@ -204,7 +235,6 @@ async function enforceActiveSession(req, res, next) {
   const userUuid = user?.uuid
   const sessionUuid = sessionData?.uuid
   try {
-    let isActive = false
     if (userUuid && sessionUuid) {
       const activeUser = await User.collection.findOne(
         {
@@ -218,13 +248,13 @@ async function enforceActiveSession(req, res, next) {
           },
         },
         {
-          projection: { _id: 1 },
+          projection: { _id: 1, 'sessions.$': 1 },
         }
       )
-      isActive = Boolean(activeUser)
-    }
-    if (isActive) {
-      return next()
+      if (activeUser) {
+        await extendSession(String(userUuid), activeUser.sessions[0])
+        return next()
+      }
     }
     const rejectSession = () => {
       res.clearCookie('connect.sid', { path: '/' })

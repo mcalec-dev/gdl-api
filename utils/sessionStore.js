@@ -47,6 +47,11 @@ function getCookieMaxAgeMs() {
   }
   return DEFAULT_COOKIE_MAX_AGE_MS
 }
+/** How far a stored expiry may fall behind before a request moves it forward. */
+function getSessionRefreshMs() {
+  return Math.min(getCookieMaxAgeMs() / 10, ms('1h'))
+}
+
 async function initSessionStore() {
   if (store) {
     return store
@@ -74,7 +79,7 @@ async function initSessionStore() {
       mongoUrl: MONGODB_URL,
       collectionName: 'sessions',
       ttl: ttlSeconds,
-      touchAfter: 24 * 3600,
+      touchAfter: Math.floor(getSessionRefreshMs() / 1000),
       autoRemove: 'native',
       unserialize: unserializeSession,
     })
@@ -141,6 +146,7 @@ module.exports = {
   getSessionStore,
   getSessionStoreKind,
   getCookieMaxAgeMs,
+  getSessionRefreshMs,
   countActiveSessions,
   shutdownSessionStore,
 }

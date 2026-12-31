@@ -26,6 +26,10 @@ root/              # defined with `BASE_DIR`
 
 an example dotenv file with every setting and its default is in `.env.example`
 
+## Sessions
+
+A session ends after `COOKIE_MAX_AGE` (default 30 days) without a request. Each request starts that time again, so a session in regular use lasts until it is logged out or revoked.
+
 ## Pools
 
 Every logged-in user can see all pools. Only the user who made a pool, or an admin, can change or delete it. Pools made before owners were recorded have none, so only admins can change them.
