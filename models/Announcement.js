@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+
 module.exports = mongoose.model(
   'Announcement',
   new mongoose.Schema(

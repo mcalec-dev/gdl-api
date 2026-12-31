@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const { createPathsField } = require('./schemaFields')
+
 module.exports = mongoose.model(
   'Directory',
   new mongoose.Schema(
