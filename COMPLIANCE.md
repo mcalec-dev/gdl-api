@@ -416,8 +416,8 @@ There are **94** standards: 78 yes, 12 partial, 3 draft and 1 optional. A standa
 
 [Unicode Normalization Forms](https://www.unicode.org/reports/tr15/)
 
-- Used for: Path parts are normalized to NFC.
-- Code: [`utils/pathUtils.js`](utils/pathUtils.js)
+- Used for: Names are normalized to NFC before they are matched against the excluded lists.
+- Code: [`utils/file/listing.js`](utils/file/listing.js)
 
 ### ECMA-262
 
