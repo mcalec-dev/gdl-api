@@ -86,5 +86,7 @@ Keep the API at one replica while the in-process cron tasks are enabled, since s
 Set `BASE_PATH` when serving the application behind a URL prefix such as `/gdl`. The server routes and rendered frontend requests support that prefix;
 the reverse proxy must forward the prefix unchanged and terminate HTTPS when production secure cookies are enabled.
 
+Behind a reverse proxy, set `TRUST_PROXY` to its address, such as `loopback` for one on the same host. No `X-Forwarded-*` header is trusted otherwise, so all visitors share one rate limit and production logins fail.
+
 The existing `GET /api/health/` endpoint (or `GET /<BASE_PATH>/api/health/` when prefixed) is a liveness check and returns HTTP `204`.
 It confirms that the application is listening, but does not verify MongoDB or Redis readiness.

@@ -3,6 +3,8 @@ const bytes = require('bytes')
 const ms = require('ms')
 const path = require('path')
 const fs = require('fs')
+const net = require('net')
+const ipaddr = require('ipaddr.js')
 const { z } = require('zod')
 
 dotenv.config({ quiet: true })
@@ -52,6 +54,24 @@ function parseBytes(value) {
   return match ? (bytes(`${match[1]}${match[2]}B`) ?? undefined) : undefined
 }
 
+const PROXY_NAMES = ['loopback', 'linklocal', 'uniquelocal']
+
+/** @param {string} value */
+function parseProxies(value) {
+  const proxies = value
+    .split(',')
+    .map((proxy) => proxy.trim())
+    .filter(Boolean)
+  const valid = proxies.every((proxy) => {
+    if (PROXY_NAMES.includes(proxy)) return true
+    const [address] = proxy.split('/', 1)
+    // net rejects "1" and "true", which would look like a hop count
+    if (!net.isIP(address)) return false
+    return proxy === address || ipaddr.isValidCIDR(proxy)
+  })
+  return valid ? proxies : undefined
+}
+
 /** @param {string} value */
 function parseFolder(value) {
   const folder = path.resolve(value)
@@ -69,6 +89,7 @@ function isWebUrl(value) {
 
 const JSON_ARRAY = 'must be a JSON array of strings'
 const DURATION = 'must be a duration like 30s, 5m, or 1h'
+const PROXIES = 'must be addresses, subnets, loopback, linklocal or uniquelocal'
 
 const text = z.string()
 const trimmed = z.string().trim()
@@ -107,6 +128,7 @@ const settings = z.object({
   NAME: text.default('gdl-api'),
   HOST: trimmed.optional(),
   BIND: text.default('0.0.0.0'),
+  TRUST_PROXY: converted(parseProxies, PROXIES).default([]),
   BASE_PATH: basePath.prefault('/'),
   BASE_DIR: converted(
     parseFolder,

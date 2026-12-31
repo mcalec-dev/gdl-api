@@ -6,6 +6,7 @@ const {
   NAME,
   HOST,
   BIND,
+  TRUST_PROXY,
   BASE_PATH,
   BASE_DIR,
   SESSION_SECRET,
@@ -244,7 +245,8 @@ async function renderApp() {
 }
 
 async function initApp() {
-  app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal'])
+  // false rather than an empty list, so the rate limiter warns about proxy headers
+  app.set('trust proxy', TRUST_PROXY.length > 0 ? TRUST_PROXY : false)
   // first, so errors from the body parsers and rate limit get these headers too
   app.use(
     helmet({
