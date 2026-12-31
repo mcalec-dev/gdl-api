@@ -178,6 +178,7 @@ const settings = z.object({
   LOGIN_FAILURE_WINDOW: duration.prefault('15m'),
   LOGIN_FAILURE_MAX: integer.default(10),
   UPSERT_ON_ACCESS: boolean.default(false),
+  CLEANUP_MAX_PERCENT: integer.default(10),
   OAUTH_PROVIDERS: stringArray.default([]),
   FILE_UPLOAD_LIMIT: byteSize.optional(),
   HASH_ALGORITHM: text.optional(),

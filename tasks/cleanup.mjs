@@ -6,8 +6,8 @@ import config from '../config.js'
 import pathUtils from '../utils/pathUtils.js'
 
 const { deleteEntry } = upsert
-const { BASE_DIR } = config
-const { pathExists } = pathUtils
+const { BASE_DIR, CLEANUP_MAX_PERCENT } = config
+const { pathExists, isEmptyFolder } = pathUtils
 
 export default async function cleanupMissingFiles() {
   if (typeof BASE_DIR !== 'string' || !BASE_DIR) {
@@ -16,11 +16,17 @@ export default async function cleanupMissingFiles() {
   if (!(await pathExists(BASE_DIR))) {
     throw new Error(`BASE_DIR does not exist: ${BASE_DIR}`)
   }
-  let removed = 0
+  if (await isEmptyFolder(BASE_DIR)) {
+    throw new Error(`BASE_DIR is empty, is the drive mounted? ${BASE_DIR}`)
+  }
+  let total = 0
+  /** @type {string[]} */
+  const missing = []
   const cursor = File.find({}, { paths: 1 }).lean().cursor()
   for await (const file of cursor) {
     const localPath = file.paths?.local
     if (typeof localPath !== 'string' || !localPath) continue
+    total += 1
     try {
       if (await pathExists(localPath)) continue
       const relativePath = file.paths?.relative
@@ -35,13 +41,19 @@ export default async function cleanupMissingFiles() {
           !relativeToBase.startsWith(`..${path.sep}`) &&
           !(await pathExists(canonicalPath))
         ) {
-          await deleteEntry(localPath, false)
-          removed += 1
+          missing.push(localPath)
         }
       }
     } catch (/** @type {any} */ error) {
       log.warn(`Could not check file path: ${localPath}`, error)
     }
   }
-  log.info(`File cleanup completed (${removed} stale record(s) removed)`)
+  // new records get new uuids, so pools lose whatever is removed here
+  if (missing.length * 100 > total * CLEANUP_MAX_PERCENT) {
+    throw new Error(
+      `${missing.length} of ${total} files are missing, more than CLEANUP_MAX_PERCENT (${CLEANUP_MAX_PERCENT}) allows, so nothing was removed`
+    )
+  }
+  for (const localPath of missing) await deleteEntry(localPath, false)
+  log.info(`File cleanup completed (${missing.length} stale record(s) removed)`)
 }

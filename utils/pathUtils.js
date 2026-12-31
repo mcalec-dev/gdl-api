@@ -16,6 +16,16 @@ const pathExists = async (filePath) => {
 }
 
 /**
+ * A drive that isn't mounted leaves an empty folder behind.
+ *
+ * @param {string} dirPath
+ */
+const isEmptyFolder = async (dirPath) => {
+  const names = await require('fs').promises.readdir(dirPath)
+  return names.every((name) => name.startsWith('.'))
+}
+
+/**
  * @param {string} s
  * @returns {string}
  */
@@ -228,6 +238,7 @@ module.exports = {
   validateRequestParams,
   safeApiPath,
   pathExists,
+  isEmptyFolder,
   hasAllowedFileExtension,
   buildPaths,
   deriveCollectionAuthor,

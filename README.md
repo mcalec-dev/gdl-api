@@ -54,6 +54,8 @@ The default schedules limit repeated full-tree and per-file checks. Times use th
 
 The stats, cleanup, file-check, and sidecar tasks walk or inspect stored files, so they do not run at startup. Edit cron.json to tune freshness and I/O for slow or network-mounted storage. The startup sync remains enabled to populate the initial inventory; set its startup field to false if startup disk activity is a higher priority than immediate inventory freshness.
 
+The cleanup task removes nothing if `BASE_DIR` is empty, or if more than `CLEANUP_MAX_PERCENT` (default 10) of the indexed files are missing, as happens when a drive isn't mounted.
+
 ## Docker
 
 The production image uses Node.js 24 (LTS) and listens on port `3030`. MongoDB is required;
