@@ -11,8 +11,8 @@ const {
   SESSION_SECRET,
   MONGODB_URL,
   COOKIE_MAX_AGE,
-  RATE_LIMIT_WINDOW,
   RATE_LIMIT_MAX,
+  RATE_LIMIT_FILES_MAX,
   TURNSTILE_ENABLED,
   TURNSTILE_SITE_KEY,
   UMAMI_ENABLED,
@@ -42,7 +42,7 @@ const morganBody =
   /** @type {(app: import('express').Application, options?: object) => void} */ (
     /** @type {unknown} */ (require('morgan-body'))
   )
-const { rateLimit } = require('express-rate-limit')
+const { createRateLimit } = require('./utils/rateLimit')
 const lusca = require('lusca')
 const cors = require('cors')
 const favicon = require('serve-favicon')
@@ -316,18 +316,15 @@ async function initApp() {
   )
   app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')))
   // below the static files, a page loads dozens of them
+  const filesLimit = createRateLimit({ limit: RATE_LIMIT_FILES_MAX })
+  app.use(`${BASE_PATH}/api/files`, (req, res, next) => {
+    res.locals.hasFilesLimit = true
+    filesLimit(req, res, next)
+  })
   app.use(
-    rateLimit({
-      windowMs: RATE_LIMIT_WINDOW,
-      max: RATE_LIMIT_MAX,
-      standardHeaders: true,
-      legacyHeaders: false,
-      handler: (req, res, next, options) =>
-        sendResponse.error(res, options.statusCode, options.message),
-      validate: {
-        trustProxy: true,
-        xForwardedForHeader: true,
-      },
+    createRateLimit({
+      limit: RATE_LIMIT_MAX,
+      skip: (req, res) => Boolean(res.locals.hasFilesLimit),
     })
   )
   app.get(
