@@ -1,12 +1,14 @@
 const router = require('express').Router()
-const User = require('../../../models/User')
 const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
-const { COOKIE_MAX_AGE, LOGIN_FAILURE_MAX, LOGIN_FAILURE_WINDOW } =
-  /** @type {any} */ (require('../../../config'))
-const { createRateLimit } = require('../../../utils/rateLimit')
+const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
+const {
+  findAccount,
+  loginFailureLimit,
+  rejectLogin,
+} = require('../../../utils/authUtils')
 const {
   getRequestIp,
   getRequestUserAgent,
@@ -14,38 +16,7 @@ const {
 const { cacheControl } = require('../../../utils/cacheControl')
 const { requireTurnstile } = require('../../../utils/turnstile')
 
-// the same for every failed login, so it doesn't reveal which accounts exist
-const INVALID_LOGIN = 'Invalid username or password'
-
-/** @param {string} [username] @param {string} [email] */
-function findAccount(username, email) {
-  if (email) return User.findOne({ email: { $eq: email } })
-  return User.findOne({ username: { $eq: username } })
-}
-
-/** @param {import('express').Response} res */
-function rejectLogin(res) {
-  res.locals.wrongCredentials = true
-  return sendResponse.error(res, 400, INVALID_LOGIN)
-}
-
-// counted per account, so changing address doesn't give more guesses
-const failureLimit = createRateLimit({
-  windowMs: LOGIN_FAILURE_WINDOW,
-  limit: LOGIN_FAILURE_MAX,
-  message: 'Too many failed logins for this account, try again later',
-  skipSuccessfulRequests: true,
-  requestWasSuccessful: (req, res) => !res.locals.wrongCredentials,
-  skip: (req) => !req.body?.username && !req.body?.email,
-  keyGenerator: async (req) => {
-    const { username, email } = req.body
-    const user = await findAccount(username, email)
-    // unknown names are limited too, or the limit would show which exist
-    return user ? `user:${user.uuid}` : `name:${email || username}`
-  },
-})
-
-router.post('/', requireTurnstile, failureLimit)
+router.post('/', requireTurnstile, loginFailureLimit)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {

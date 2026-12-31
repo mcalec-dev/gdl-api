@@ -3,8 +3,42 @@ const log = require('./logHandler')
 const User = require('../models/User')
 const sendResponse = require('./resUtils')
 const { countActiveSessions: countStoreSessions } = require('./sessionStore')
+const { createRateLimit } = require('./rateLimit')
+const { LOGIN_FAILURE_MAX, LOGIN_FAILURE_WINDOW } = /** @type {any} */ (
+  require('../config')
+)
 
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
+// the same for every failed login, so it doesn't reveal which accounts exist
+const INVALID_LOGIN = 'Invalid username or password'
+
+/** @param {string} [username] @param {string} [email] */
+function findAccount(username, email) {
+  if (email) return User.findOne({ email: { $eq: email } })
+  return User.findOne({ username: { $eq: username } })
+}
+
+/** @param {import('express').Response} res */
+function rejectLogin(res) {
+  res.locals.wrongCredentials = true
+  return sendResponse.error(res, 400, INVALID_LOGIN)
+}
+
+// counted per account, so changing address doesn't give more guesses
+const loginFailureLimit = createRateLimit({
+  windowMs: LOGIN_FAILURE_WINDOW,
+  limit: LOGIN_FAILURE_MAX,
+  message: 'Too many failed logins for this account, try again later',
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => !res.locals.wrongCredentials,
+  skip: (req) => !req.body?.username && !req.body?.email,
+  keyGenerator: async (req) => {
+    const { username, email } = req.body
+    const user = await findAccount(username, email)
+    // unknown names are limited too, or the limit would show which exist
+    return user ? `user:${user.uuid}` : `name:${email || username}`
+  },
+})
 
 /** @param {any} user */
 function serializePublicUser(user) {
@@ -224,4 +258,7 @@ module.exports = {
   serializePublicUser,
   createOAuthState,
   consumeOAuthState,
+  findAccount,
+  rejectLogin,
+  loginFailureLimit,
 }
