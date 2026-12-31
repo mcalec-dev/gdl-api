@@ -43,6 +43,7 @@
   <% } %>
   <script>
     window.BASE_PATH = "<%= basePath || '' %>";
+    window.TRANSCODE = { video: <%= transcode.video %>, audio: <%= transcode.audio %> };
     window.appUrl = (path) => {
       let basePath = window.BASE_PATH || ''
       while (basePath.endsWith('/')) basePath = basePath.slice(0, -1)

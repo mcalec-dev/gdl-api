@@ -6,6 +6,7 @@ import {
   IMAGE_KERNEL,
   IMAGE_SCALE,
   MAX_IMAGE_SCALE,
+  SERVER_TRANSCODE,
   TRANSCODE_AUDIO_CODEC,
   TRANSCODE_AUDIO_ENABLED,
   TRANSCODE_VIDEO_CODEC,
@@ -135,28 +136,23 @@ function clearMedia(elements) {
  * @returns {string} Playback URL.
  */
 function getPlaybackUrl(item, url) {
+  const convertAudio =
+    SERVER_TRANSCODE.audio && TRANSCODE_AUDIO_ENABLED && TRANSCODE_AUDIO_CODEC
   if (
     item.type === 'video' &&
+    SERVER_TRANSCODE.video &&
     TRANSCODE_VIDEO_ENABLED &&
     TRANSCODE_VIDEO_CODEC
   ) {
-    const compatible =
-      TRANSCODE_AUDIO_ENABLED && TRANSCODE_AUDIO_CODEC
-        ? getCompatibleTranscodePair(
-            TRANSCODE_VIDEO_CODEC,
-            TRANSCODE_AUDIO_CODEC
-          )
-        : null
+    const compatible = convertAudio
+      ? getCompatibleTranscodePair(TRANSCODE_VIDEO_CODEC, TRANSCODE_AUDIO_CODEC)
+      : null
     const videoCodec = compatible?.videoCodec || TRANSCODE_VIDEO_CODEC
     const audioCodec = compatible?.audioCodec || ''
     const convert = audioCodec ? `${videoCodec},${audioCodec}` : videoCodec
     return utils.constructURL(url, { convert }) || url
   }
-  if (
-    item.type === 'audio' &&
-    TRANSCODE_AUDIO_ENABLED &&
-    TRANSCODE_AUDIO_CODEC
-  ) {
+  if (item.type === 'audio' && convertAudio) {
     return utils.constructURL(url, { convert: TRANSCODE_AUDIO_CODEC }) || url
   }
   return url

@@ -1,5 +1,6 @@
-const { spawn } = require('child_process')
+const { spawn, spawnSync } = require('child_process')
 const config = require('../../config')
+const log = require('../logHandler')
 
 function bundledFfmpeg() {
   try {
@@ -30,4 +31,15 @@ function spawnFfmpeg(args) {
   )
 }
 
-module.exports = { spawnFfmpeg }
+/** @returns {{video: boolean, audio: boolean}} */
+function getTranscodeSupport() {
+  const { TRANSCODE_VIDEO: video, TRANSCODE_AUDIO: audio } = config
+  if (!video && !audio) return { video, audio }
+  if (spawnSync(String(ffmpeg), ['-version']).status === 0) {
+    return { video, audio }
+  }
+  log.warn('Transcoding is on but FFmpeg could not be run:', String(ffmpeg))
+  return { video: false, audio: false }
+}
+
+module.exports = { getTranscodeSupport, spawnFfmpeg }

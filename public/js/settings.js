@@ -44,6 +44,16 @@ const FALLBACK_DEFAULTS = {
   },
 }
 
+const serverWindow =
+  /** @type {Window & {TRANSCODE?: {video?: boolean, audio?: boolean}}} */ (
+    window
+  )
+
+export const SERVER_TRANSCODE = {
+  video: Boolean(serverWindow.TRANSCODE?.video),
+  audio: Boolean(serverWindow.TRANSCODE?.audio),
+}
+
 /**
  * Determines whether a value is an object-shaped settings payload.
  *
@@ -579,11 +589,13 @@ export async function updateSettings() {
   reconcileTranscodeState()
 
   if (transcodeVideoToggle instanceof HTMLInputElement) {
-    transcodeVideoToggle.disabled = !safeVideoCodec
-    transcodeVideoToggle.checked = Boolean(
-      safeVideoCodec && settings.transcode.video.enabled
-    )
-    settings.transcode.video.enabled = transcodeVideoToggle.checked
+    transcodeVideoToggle.disabled = !SERVER_TRANSCODE.video || !safeVideoCodec
+    transcodeVideoToggle.checked =
+      !transcodeVideoToggle.disabled && settings.transcode.video.enabled
+    // the saved choice is kept for when the server can transcode
+    if (SERVER_TRANSCODE.video) {
+      settings.transcode.video.enabled = transcodeVideoToggle.checked
+    }
     transcodeVideoToggle.addEventListener('change', () => {
       settings.transcode.video.enabled = transcodeVideoToggle.checked
       applyRuntimeSettings()
@@ -623,11 +635,12 @@ export async function updateSettings() {
   }
 
   if (transcodeAudioToggle instanceof HTMLInputElement) {
-    transcodeAudioToggle.disabled = !safeAudioCodec
-    transcodeAudioToggle.checked = Boolean(
-      safeAudioCodec && settings.transcode.audio.enabled
-    )
-    settings.transcode.audio.enabled = transcodeAudioToggle.checked
+    transcodeAudioToggle.disabled = !SERVER_TRANSCODE.audio || !safeAudioCodec
+    transcodeAudioToggle.checked =
+      !transcodeAudioToggle.disabled && settings.transcode.audio.enabled
+    if (SERVER_TRANSCODE.audio) {
+      settings.transcode.audio.enabled = transcodeAudioToggle.checked
+    }
     transcodeAudioToggle.addEventListener('change', () => {
       const selectedAudioCodec =
         transcodeAudioCodecSelect instanceof HTMLSelectElement
@@ -668,10 +681,10 @@ export async function updateSettings() {
       const resolvedAudio = compatible?.audioCodec || selectedAudioCodec
       settings.transcode.audio.codec = resolvedAudio
       if (transcodeAudioToggle instanceof HTMLInputElement) {
-        transcodeAudioToggle.disabled = !resolvedAudio
-        transcodeAudioToggle.checked = Boolean(
-          resolvedAudio && settings.transcode.audio.enabled
-        )
+        transcodeAudioToggle.disabled =
+          !SERVER_TRANSCODE.audio || !resolvedAudio
+        transcodeAudioToggle.checked =
+          !transcodeAudioToggle.disabled && settings.transcode.audio.enabled
       }
       if (!compatible) {
         settings.transcode.audio.enabled = false

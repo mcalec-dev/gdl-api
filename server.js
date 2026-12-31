@@ -49,6 +49,7 @@ const favicon = require('serve-favicon')
 const log = require('./utils/logHandler')
 const sendResponse = require('./utils/resUtils')
 const { startCron, stopCron } = require('./utils/cron')
+const { getTranscodeSupport } = require('./utils/ffmpeg/ffmpeg')
 const {
   getViteAssets,
   getViteConfig,
@@ -59,6 +60,7 @@ const { MulterError } = require('multer')
 const HSTS_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 
 const htmlCache = cacheControl('privateRevalidate')
+const transcode = getTranscodeSupport()
 
 const VITE_ENTRIES = [
   'admin',
@@ -161,6 +163,7 @@ async function webVars() {
     viteAssets,
     viteStylesheet,
     turnstileSiteKey: TURNSTILE_ENABLED ? TURNSTILE_SITE_KEY : '',
+    transcode,
     umami: UMAMI_ENABLED
       ? { scriptUrl: UMAMI_SCRIPT_URL, websiteId: UMAMI_WEBSITE_ID }
       : null,
