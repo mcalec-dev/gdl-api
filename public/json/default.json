@@ -20,11 +20,11 @@
   "bytesBits": false,
   "transcode": {
     "video": {
-      "enabled": true,
+      "enabled": false,
       "codec": "h264"
     },
     "audio": {
-      "enabled": true,
+      "enabled": false,
       "codec": "aac"
     }
   }

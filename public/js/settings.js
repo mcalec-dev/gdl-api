@@ -39,8 +39,8 @@ const FALLBACK_DEFAULTS = {
   imageKernel: 'lanczos3',
   bytesBits: false,
   transcode: {
-    video: { enabled: true, codec: 'h264' },
-    audio: { enabled: true, codec: 'aac' },
+    video: { enabled: false, codec: 'h264' },
+    audio: { enabled: false, codec: 'aac' },
   },
 }
 
