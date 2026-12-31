@@ -8,6 +8,8 @@ const {
   toForwardSlash,
   buildPaths,
   deriveCollectionAuthor,
+  pathExists,
+  isEmptyFolder,
 } = require('../pathUtils')
 const { BASE_DIR, BASE_PATH, UPSERT_ON_ACCESS, STAT_FILE_SIZE } =
   /** @type {any} */ (require('../../config'))
@@ -394,13 +396,17 @@ async function upsertAccessedItem(realPath) {
  */
 async function deleteEntry(realPath, isDirectory) {
   if (!realPath) return
-  let pathExists = true
   try {
-    await fs.access(realPath)
-  } catch {
-    pathExists = false
+    // an unreadable path or an unmounted library is not a deletion
+    if (await pathExists(realPath)) return
+    if (await isEmptyFolder(BASE_DIR)) {
+      log.warn('Library is empty, keeping the record of:', realPath)
+      return
+    }
+  } catch (error) {
+    log.warn('Could not check the path, keeping its record:', realPath, error)
+    return
   }
-  if (pathExists) return
   try {
     if (isDirectory === true) {
       await Directory.findOneAndDelete({

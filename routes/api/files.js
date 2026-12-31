@@ -107,7 +107,7 @@ router.get(
     try {
       await fs.access(realPath)
     } catch {
-      log.warn(`Path not on filesystem, cleaning up DB record: ${relativePath}`)
+      log.warn(`Path not on filesystem: ${relativePath}`)
       try {
         await deleteEntry(realPath)
       } catch (cleanupError) {
