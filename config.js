@@ -180,7 +180,7 @@ const settings = z.object({
   UPSERT_ON_ACCESS: boolean.default(false),
   CLEANUP_MAX_PERCENT: integer.default(10),
   OAUTH_PROVIDERS: stringArray.default([]),
-  FILE_UPLOAD_LIMIT: byteSize.optional(),
+  FILE_UPLOAD_LIMIT: byteSize.default(100 * 1024 * 1024),
   HASH_ALGORITHM: text.optional(),
   MAX_PIXELS: integer.default(10000),
   MAX_SCALE: integer.default(1000),
