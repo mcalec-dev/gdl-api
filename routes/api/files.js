@@ -150,6 +150,10 @@ router.get(
               return sendResponse(res, 400, 'Invalid gif parameter')
             }
           }
+          // the most expensive thing to ask for
+          if (shouldConvertToGif && !req.user) {
+            return sendResponse.error(res, 401, 'Log in to convert to GIF')
+          }
           const qualityParam =
             typeof req.query.quality === 'number' ||
             typeof req.query.quality === 'string'
@@ -239,7 +243,7 @@ router.get(
               'Content-Disposition': contentDisposition.create(filename, {
                 type: 'inline',
               }),
-              'Cache-Control': 'no-cache',
+              'Cache-Control': 'private, no-cache',
               'X-Content-Type-Options': 'nosniff',
             })
             await upsertAccessedItem(realPath)

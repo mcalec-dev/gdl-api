@@ -3202,7 +3202,7 @@ components:
       schema:
         type: string
         enum: ['true', 'false']
-      description: Convert a supported image to GIF
+      description: Convert a supported image to GIF, only for logged-in users
     FileMediaQuality:
       in: query
       name: quality
