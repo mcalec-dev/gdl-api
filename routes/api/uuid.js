@@ -6,6 +6,7 @@ const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
+const { isBlockedPath } = require('../../utils/file/accessPolicy')
 
 router.get(
   ['/:uuid/:type', '/:uuid/:type/'],
@@ -22,7 +23,7 @@ router.get(
       return sendResponse.error(res, 400, 'Invalid type parameter')
     }
     try {
-      const entry = await cache.wrap(`uuid:${uuid}:${type}`, 300, async () => {
+      const found = await cache.wrap(`uuid:${uuid}:${type}`, 300, async () => {
         const query = { uuid: { $eq: uuid } }
         if (type === 'file') {
           const file = await File.findOne(query).lean()
@@ -34,6 +35,9 @@ router.get(
         }
         return null
       })
+      // checked outside the cache, which can outlive a change to the rules
+      const blocked = found && (await isBlockedPath(found.data.paths?.relative))
+      const entry = blocked ? null : found
       if (type === 'file') {
         if (!entry || entry.kind !== 'file') {
           log.debug('File not found for UUID:', uuid)

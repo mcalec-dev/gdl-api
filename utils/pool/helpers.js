@@ -3,6 +3,7 @@ const Pool = require('../../models/Pool')
 const { userHasRole } = require('../authUtils')
 const log = require('../logHandler')
 const sendResponse = require('../resUtils')
+const { withoutBlocked } = require('../file/accessPolicy')
 
 /** @import { FileInputObject, FileResult, FileUuidDocument } from './types' */
 
@@ -123,7 +124,7 @@ async function findFilesByUuids(fileUuids) {
     ),
   ]
   if (normalizedRefs.length === 0) return []
-  return File.find(
+  const files = await File.find(
     { uuid: { $in: normalizedRefs } },
     {
       name: 1,
@@ -141,6 +142,7 @@ async function findFilesByUuids(fileUuids) {
   )
     .sort({ modified: -1 })
     .lean()
+  return withoutBlocked(files)
 }
 
 /**

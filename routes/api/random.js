@@ -5,18 +5,20 @@ const { requireRole } = require('../../utils/authUtils')
 const { cacheControl } = require('../../utils/cacheControl')
 const { buildUrl, getRequestOrigin } = require('../../utils/urlUtils')
 const sendResponse = require('../../utils/resUtils')
+const { withoutBlocked } = require('../../utils/file/accessPolicy')
 router.get(
   '/',
   cacheControl('noStore'),
   requireRole('user'),
   async (req, res) => {
     try {
-      const getRandomImage = await File.aggregate([{ $sample: { size: 1 } }])
-      if (!getRandomImage || getRandomImage.length === 0) {
+      // more than one, to have a spare when some of them are blocked
+      const sample = await File.aggregate([{ $sample: { size: 50 } }])
+      const [randomImage] = await withoutBlocked(sample)
+      if (!randomImage) {
         log.debug('No random file found in database')
         return sendResponse(res, 404, 'No files found')
       }
-      const randomImage = getRandomImage[0]
       return sendResponse(res, 200).json({
         file: String(randomImage.name),
         path: String(randomImage.paths.remote),
