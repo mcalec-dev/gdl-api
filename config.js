@@ -54,22 +54,29 @@ function parseBytes(value) {
   return match ? (bytes(`${match[1]}${match[2]}B`) ?? undefined) : undefined
 }
 
-const PROXY_NAMES = ['loopback', 'linklocal', 'uniquelocal']
+// names Express accepts for groups of addresses
+const IP_RANGE_NAMES = ['loopback', 'linklocal', 'uniquelocal']
 
 /** @param {string} value */
-function parseProxies(value) {
-  const proxies = value
+function parseIp(value) {
+  const address = value.trim()
+  // ipaddr would also read "1" as an address
+  return net.isIP(address) ? address : undefined
+}
+
+/** @param {string} value comma separated addresses, subnets or range names */
+function parseIpList(value) {
+  const entries = value
     .split(',')
-    .map((proxy) => proxy.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean)
-  const valid = proxies.every((proxy) => {
-    if (PROXY_NAMES.includes(proxy)) return true
-    const [address] = proxy.split('/', 1)
-    // net rejects "1" and "true", which would look like a hop count
-    if (!net.isIP(address)) return false
-    return proxy === address || ipaddr.isValidCIDR(proxy)
+  const valid = entries.every((entry) => {
+    if (IP_RANGE_NAMES.includes(entry)) return true
+    const [address] = entry.split('/', 1)
+    if (!parseIp(address)) return false
+    return entry === address || ipaddr.isValidCIDR(entry)
   })
-  return valid ? proxies : undefined
+  return valid ? entries : undefined
 }
 
 /** @param {string} value */
@@ -89,7 +96,7 @@ function isWebUrl(value) {
 
 const JSON_ARRAY = 'must be a JSON array of strings'
 const DURATION = 'must be a duration like 30s, 5m, or 1h'
-const PROXIES = 'must be addresses, subnets, loopback, linklocal or uniquelocal'
+const IP_LIST = 'must be addresses, subnets, loopback, linklocal or uniquelocal'
 
 const text = z.string()
 const trimmed = z.string().trim()
@@ -105,6 +112,12 @@ const seconds = converted((value) => {
 }, DURATION)
 const stringArray = converted(parseJson, JSON_ARRAY).pipe(
   z.array(z.string(JSON_ARRAY), JSON_ARRAY)
+)
+const ipList = converted(parseIpList, IP_LIST)
+// listen() also takes localhost
+const bindAddress = converted(
+  (value) => (value.trim() === 'localhost' ? 'localhost' : parseIp(value)),
+  'must be an IP address or localhost'
 )
 const basePath = trimmed
   .regex(/^\//, 'must start with a forward slash (/)')
@@ -127,8 +140,8 @@ const settings = z.object({
   PORT: integer.default(3030),
   NAME: text.default('gdl-api'),
   HOST: trimmed.optional(),
-  BIND: text.default('0.0.0.0'),
-  TRUST_PROXY: converted(parseProxies, PROXIES).default([]),
+  BIND: bindAddress.default('0.0.0.0'),
+  TRUST_PROXY: ipList.default([]),
   BASE_PATH: basePath.prefault('/'),
   BASE_DIR: converted(
     parseFolder,
