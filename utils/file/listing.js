@@ -69,6 +69,7 @@ function getStoredItemSize(item, isDirectory = false) {
 /** @param {string} dirName @param {boolean} [isRoot] */
 async function isExcluded(dirName, isRoot = false) {
   if (!dirName) return true
+  if (dirName.split(/[\\/]/).some((part) => part.startsWith('.'))) return true
   const normalizeForDir = (/** @type {string} */ s) =>
     normalizeString(s)
       .replace(/^\.*|\.*$|^\/|\/$/g, '')
