@@ -66,9 +66,8 @@
   - replace `loadIcons()` in `files.js` and `random.js` with direct imports
   - keep the 28 announcement shortcodes like `:home:` in a `Map` in `public/js/helpers/shortcodes.js`, they are typed at runtime so vite can't find them
     - to decide: allow every lucide name instead, with a 110 KB download only when an announcement uses a shortcode
-  - fill the menu and settings buttons from `navbar.js` and `settings.js`, vite does not process the ejs views
+  - fill the menu, settings, and viewer buttons from `navbar.js`, `settings.js`, and `viewer.js`, vite does not process the ejs views
     - to decide: a gear for the settings button instead of the info icon
-  - fix the image viewer buttons, all six have been blank since v0.8.3 (`eed4bc5`)
   - then remove `public/icons.json`, `getIcons()`, and `getIconAlias()`, confirm first since `/icons.json` is a public url (breaking change)
   - verify the files, random, and viewer pages, the context menu, unknown shortcodes and times like `10:30:45`, the vite dev server, and `BASE_PATH`
 
