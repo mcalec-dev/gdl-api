@@ -21,6 +21,7 @@ const {
   ensureFileNameIndexAllowsDuplicates,
   upsertDirectoryEntry,
   upsertFileEntry,
+  removeHiddenEntries,
   getExistingFileEntry,
   isFileUnchanged,
   isValidFileHash,
@@ -223,6 +224,7 @@ async function syncAllFilesToDatabase(options = {}) {
     if (!stats.isDirectory()) {
       throw new Error(`${BASE_DIR} is not a directory`)
     }
+    await removeHiddenEntries()
     const dirStats = await scanAndSyncDirectory(BASE_DIR, '', 0, options)
     log.info(`Created ${dirStats.files.created} file entries`)
     log.info(`Updated ${dirStats.files.updated} file entries`)

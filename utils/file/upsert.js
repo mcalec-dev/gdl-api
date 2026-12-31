@@ -3,6 +3,7 @@ const fs = require('fs').promises
 const { isDeepStrictEqual } = require('node:util')
 const uuid = require('uuid')
 const log = require('../logHandler')
+const cache = require('../cache')
 const {
   normalizePath,
   toForwardSlash,
@@ -430,7 +431,22 @@ async function deleteEntry(realPath, isDirectory) {
     return
   }
 }
+/** Removes records that were saved before hidden files were skipped. */
+async function removeHiddenEntries() {
+  const hidden = { 'paths.relative': /(^|[\\/])\./ }
+  const [files, directories] = await Promise.all([
+    File.deleteMany(hidden),
+    Directory.deleteMany(hidden),
+  ])
+  const removed = files.deletedCount + directories.deletedCount
+  if (removed === 0) return
+  // cached searches and lookups can still hold them
+  await cache.purge()
+  log.info(`Removed ${removed} record(s) of hidden files and folders`)
+}
+
 module.exports = {
+  removeHiddenEntries,
   isValidFileHash,
   isFileHashPending,
   withHashPending,
