@@ -13,6 +13,7 @@ const {
   COOKIE_MAX_AGE,
   RATE_LIMIT_MAX,
   RATE_LIMIT_FILES_MAX,
+  RATE_LIMIT_AUTH_MAX,
   TURNSTILE_ENABLED,
   TURNSTILE_SITE_KEY,
   UMAMI_ENABLED,
@@ -326,6 +327,10 @@ async function initApp() {
       limit: RATE_LIMIT_MAX,
       skip: (req, res) => Boolean(res.locals.hasFilesLimit),
     })
+  )
+  app.use(
+    [`${BASE_PATH}/api/auth/login`, `${BASE_PATH}/api/auth/register`],
+    createRateLimit({ limit: RATE_LIMIT_AUTH_MAX })
   )
   app.get(
     `${BASE_PATH}/sitemap.xml`,

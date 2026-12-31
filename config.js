@@ -139,6 +139,7 @@ const settings = z.object({
   RATE_LIMIT_WINDOW: duration.prefault('1m'),
   RATE_LIMIT_MAX: integer.default(100),
   RATE_LIMIT_FILES_MAX: integer.default(2000),
+  RATE_LIMIT_AUTH_MAX: integer.default(10),
   UPSERT_ON_ACCESS: boolean.default(false),
   OAUTH_PROVIDERS: stringArray.default([]),
   FILE_UPLOAD_LIMIT: byteSize.optional(),
