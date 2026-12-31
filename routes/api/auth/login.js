@@ -3,7 +3,9 @@ const User = require('../../../models/User')
 const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
-const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
+const { COOKIE_MAX_AGE, LOGIN_FAILURE_MAX, LOGIN_FAILURE_WINDOW } =
+  /** @type {any} */ (require('../../../config'))
+const { createRateLimit } = require('../../../utils/rateLimit')
 const sendResponse = require('../../../utils/resUtils')
 const {
   getRequestIp,
@@ -15,7 +17,35 @@ const { requireTurnstile } = require('../../../utils/turnstile')
 // the same for every failed login, so it doesn't reveal which accounts exist
 const INVALID_LOGIN = 'Invalid username or password'
 
-router.post('/', requireTurnstile)
+/** @param {string} [username] @param {string} [email] */
+function findAccount(username, email) {
+  if (email) return User.findOne({ email: { $eq: email } })
+  return User.findOne({ username: { $eq: username } })
+}
+
+/** @param {import('express').Response} res */
+function rejectLogin(res) {
+  res.locals.wrongCredentials = true
+  return sendResponse.error(res, 400, INVALID_LOGIN)
+}
+
+// counted per account, so changing address doesn't give more guesses
+const failureLimit = createRateLimit({
+  windowMs: LOGIN_FAILURE_WINDOW,
+  limit: LOGIN_FAILURE_MAX,
+  message: 'Too many failed logins for this account, try again later',
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => !res.locals.wrongCredentials,
+  skip: (req) => !req.body?.username && !req.body?.email,
+  keyGenerator: async (req) => {
+    const { username, email } = req.body
+    const user = await findAccount(username, email)
+    // unknown names are limited too, or the limit would show which exist
+    return user ? `user:${user.uuid}` : `name:${email || username}`
+  },
+})
+
+router.post('/', requireTurnstile, failureLimit)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -38,19 +68,14 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     log.warn('Invalid email format:', email)
     return sendResponse.error(res, 400, 'Invalid email format')
   }
-  let user
-  if (email) {
-    user = await User.findOne({ email: { $eq: email } })
-  } else {
-    user = await User.findOne({ username: { $eq: username } })
-  }
+  const user = await findAccount(username, email)
   if (!user) {
     log.warn('User not found:', username, email)
-    return sendResponse.error(res, 400, INVALID_LOGIN)
+    return rejectLogin(res)
   }
   if (!user.password) {
     log.warn('No password set for user:', username, email)
-    return sendResponse.error(res, 400, INVALID_LOGIN)
+    return rejectLogin(res)
   }
   if (user.status === 'inactive' || user.status === 'banned') {
     log.warn('Blocked inactive or banned login attempt:', user.username)
@@ -59,7 +84,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
   const match = await bcrypt.compare(password, user.password)
   if (!match) {
     log.warn('Password mismatch:', username, email)
-    return sendResponse.error(res, 400, INVALID_LOGIN)
+    return rejectLogin(res)
   }
   try {
     const uuid = require('uuid').v4()
