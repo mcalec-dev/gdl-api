@@ -30,7 +30,7 @@ const {
   validateRequestParams,
   toForwardSlash,
 } = require('../../utils/pathUtils')
-const { resizeImage } = require('../../utils/image/resize.js')
+const { resizeImage, checkOutputSize } = require('../../utils/image/resize.js')
 const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
@@ -220,6 +220,7 @@ router.get(
             await upsertAccessedItem(realPath)
             return await sendStoredFile(res, realPath)
           }
+          await checkOutputSize(realPath, scale)
           if (shouldConvertToGif) {
             log.debug('Converting image to gif')
             const convertedTransformer = await convertImage(realPath, 'gif', {

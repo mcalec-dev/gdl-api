@@ -40,6 +40,29 @@ function getScaledSize(width, height, scale) {
   return scaled
 }
 
+/**
+ * Throws a 400 error when the result would have a side longer than MAX_PIXELS.
+ *
+ * @param {string} imagePath
+ * @param {number} [scale]
+ */
+async function checkOutputSize(imagePath, scale) {
+  const metadata = await sharp(imagePath).metadata()
+  const { width, height } = getScaledSize(
+    metadata.width,
+    metadata.height,
+    scale || 100
+  )
+  if (Number.isFinite(MAX_PIXELS) && Math.max(width, height) > MAX_PIXELS) {
+    throw Object.assign(
+      new Error(
+        `The result would be ${width}x${height}, the limit is ${MAX_PIXELS} pixels per side`
+      ),
+      { status: 400 }
+    )
+  }
+}
+
 /** @param {Kernel | undefined} kernel @param {number | undefined} scale @param {string} imagePath */
 function resolveKernel(kernel, scale, imagePath) {
   if (kernel && !VALID_KERNELS.includes(kernel)) {
@@ -171,4 +194,5 @@ async function resizeImage(imagePath, input) {
 module.exports = {
   resizeImage,
   getScaledSize,
+  checkOutputSize,
 }
