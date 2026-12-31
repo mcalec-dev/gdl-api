@@ -20,10 +20,7 @@ const {
 const { isAllowedFilesystemEntry } = require('../../utils/file/accessPolicy.js')
 const { getTranscodeOptions } = require('../../utils/video/convert.js')
 const { streamTranscodedMedia } = require('../../utils/video/stream.js')
-const {
-  upsertAccessedItem,
-  deleteEntry,
-} = require('../../utils/file/upsert.js')
+const { upsertAccessedItem } = require('../../utils/file/upsert.js')
 const {
   parseCacheQuery,
   sendDirectoryListing,
@@ -108,11 +105,6 @@ router.get(
       await fs.access(realPath)
     } catch {
       log.warn(`Path not on filesystem: ${relativePath}`)
-      try {
-        await deleteEntry(realPath)
-      } catch (cleanupError) {
-        log.error('Failed to clean up stale DB entry:', cleanupError)
-      }
       return sendResponse(res, 404, 'File or directory not found')
     }
     try {
