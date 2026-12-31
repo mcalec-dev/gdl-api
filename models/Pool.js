@@ -11,6 +11,8 @@ module.exports = mongoose.model(
       tags: { type: Array, required: false, index: true },
       files: [{ type: String, required: true, index: false }],
       uuid: { type: String, required: true, index: true, unique: true },
+      // uuid of the user who made it, older pools have none
+      owner: { type: String, required: false, index: true },
     },
     { suppressReservedKeysWarning: true, versionKey: false }
   )

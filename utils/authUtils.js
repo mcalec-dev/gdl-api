@@ -250,6 +250,7 @@ async function countActiveSessions() {
 }
 
 module.exports = {
+  userHasRole,
   requireRole,
   requireAnyRole,
   requireAuth,

@@ -1,4 +1,8 @@
 const File = require('../../models/File')
+const Pool = require('../../models/Pool')
+const { userHasRole } = require('../authUtils')
+const log = require('../logHandler')
+const sendResponse = require('../resUtils')
 
 /** @import { FileInputObject, FileResult, FileUuidDocument } from './types' */
 
@@ -139,7 +143,39 @@ async function findFilesByUuids(fileUuids) {
     .lean()
 }
 
+/**
+ * Only the user who made a pool, or an admin, may change it.
+ *
+ * @type {import('express').RequestHandler}
+ */
+async function requirePoolOwner(req, res, next) {
+  const { uuid } = req.params
+  if (!isValidUuidParam(uuid)) {
+    return sendResponse.error(res, 400, 'Invalid UUID parameter')
+  }
+  try {
+    const pool = await Pool.findOne(
+      { uuid: { $eq: uuid } },
+      { owner: 1 }
+    ).lean()
+    if (!pool) return sendResponse.error(res, 404, 'Pool not found')
+    const user = /** @type {any} */ (req.user)
+    if (pool.owner !== user.uuid && !userHasRole(user, 'admin')) {
+      return sendResponse.error(
+        res,
+        403,
+        'Only the owner or an admin can change this pool'
+      )
+    }
+    return next()
+  } catch (error) {
+    log.error('Error checking the pool owner:', error)
+    return sendResponse.error(res, 500, 'Internal Server Error')
+  }
+}
+
 module.exports = {
+  requirePoolOwner,
   normalizeTags,
   isValidUuidParam,
   isNonEmptyArray,

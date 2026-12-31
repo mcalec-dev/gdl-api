@@ -1,6 +1,6 @@
 const router = require('express').Router()
 const { v4: uuidv4 } = require('uuid')
-const { requireRole } = require('../../utils/authUtils')
+const { requireRole, userHasRole } = require('../../utils/authUtils')
 const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
 const config = require('../../config')
@@ -13,6 +13,7 @@ const {
   parsePagination,
   resolveFileUuidsFromInput,
   findFilesByUuids,
+  requirePoolOwner,
 } = require('../../utils/pool/helpers')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
@@ -67,13 +68,17 @@ router.get(
         PAGINATION_LIMIT
       )
       const userId = String(/** @type {any} */ (req.user)?.uuid)
+      // only the pools this user may change, for pickers
+      const editable = String(req.query.editable) === 'true'
+      const filter =
+        editable && !userHasRole(req.user, 'admin') ? { owner: userId } : {}
       const result = await cache.wrap(
-        `pool:list:${userId}:${page}:${limit}`,
+        `pool:list:${userId}:${page}:${limit}:${editable}`,
         20,
         async () => {
           const [count, pools] = await Promise.all([
-            Pool.countDocuments(),
-            Pool.find()
+            Pool.countDocuments(filter),
+            Pool.find(filter)
               .sort({ modified: -1 })
               .skip(skip)
               .limit(limit)
@@ -113,6 +118,7 @@ router.post(
         { uuid: { $eq: uuidv4() } },
         {
           $setOnInsert: {
+            owner: /** @type {any} */ (req.user).uuid,
             name: name.trim(),
             description:
               typeof description === 'string' && description.trim()
@@ -175,6 +181,7 @@ router.patch(
   ['/:uuid', '/:uuid/'],
   cacheControl('noStore'),
   requireRole('user'),
+  requirePoolOwner,
   async (req, res) => {
     const { uuid } = req.params
     if (!isValidUuidParam(uuid)) {
@@ -236,6 +243,7 @@ router.delete(
   ['/:uuid', '/:uuid/'],
   cacheControl('noStore'),
   requireRole('user'),
+  requirePoolOwner,
   async (req, res) => {
     const { uuid } = req.params
     if (!isValidUuidParam(uuid)) {
@@ -302,6 +310,7 @@ router.post(
   ['/:uuid/files', '/:uuid/files/'],
   cacheControl('noStore'),
   requireRole('user'),
+  requirePoolOwner,
   async (req, res) => {
     const { uuid } = req.params
     const { files } = req.body || {}
@@ -358,6 +367,7 @@ router.delete(
   ['/:uuid/files', '/:uuid/files/'],
   cacheControl('noStore'),
   requireRole('user'),
+  requirePoolOwner,
   async (req, res) => {
     const { uuid } = req.params
     const { files } = req.body || {}

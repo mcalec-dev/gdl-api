@@ -20,9 +20,12 @@ function isRecord(value) {
  * @returns {Promise<PoolOption[]>}
  */
 export async function fetchPools() {
-  const payload = await requestJson(getAppUrl('/api/pool?limit=200'), {
-    credentials: 'same-origin',
-  })
+  const payload = await requestJson(
+    getAppUrl('/api/pool?limit=200&editable=true'),
+    {
+      credentials: 'same-origin',
+    }
+  )
   const candidates = Array.isArray(payload)
     ? payload
     : isRecord(payload) && Array.isArray(payload.results)

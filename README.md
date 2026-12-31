@@ -26,6 +26,10 @@ root/              # defined with `BASE_DIR`
 
 an example dotenv file with every setting and its default is in `.env.example`
 
+## Pools
+
+Every logged-in user can see all pools. Only the user who made a pool, or an admin, can change or delete it. Pools made before owners were recorded have none, so only admins can change them.
+
 ## Development checks
 
 Requires Node.js 24 or newer.

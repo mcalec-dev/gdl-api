@@ -1369,6 +1369,12 @@ paths:
       description: Retrieve a paginated list of pools
       parameters:
         - in: query
+          name: editable
+          schema:
+            type: string
+            enum: ['true', 'false']
+          description: Only list the pools you can change
+        - in: query
           name: limit
           schema:
             type: integer
@@ -1549,7 +1555,7 @@ paths:
       tags:
         - Pools
       summary: Update a file pool
-      description: Update pool properties such as name, description, tags, or files
+      description: Update pool properties such as name, description, tags, or files. Only for the pool's owner and admins
       parameters:
         - in: path
           name: uuid
@@ -1624,7 +1630,7 @@ paths:
       tags:
         - Pools
       summary: Delete a file pool
-      description: Remove a pool and its associations (files are not deleted)
+      description: Remove a pool and its associations (files are not deleted). Only for the pool's owner and admins
       parameters:
         - in: path
           name: uuid
@@ -1721,7 +1727,7 @@ paths:
       tags:
         - Pools
       summary: Add files to a pool
-      description: Add one or more files to an existing pool by their UUIDs
+      description: Add one or more files to an existing pool by their UUIDs. Only for the pool's owner and admins
       parameters:
         - in: path
           name: uuid
@@ -1788,7 +1794,7 @@ paths:
       tags:
         - Pools
       summary: Remove files from a pool
-      description: Remove one or more files from an existing pool by their UUIDs
+      description: Remove one or more files from an existing pool by their UUIDs. Only for the pool's owner and admins
       parameters:
         - in: path
           name: uuid
@@ -3546,6 +3552,9 @@ components:
         uuid:
           type: string
           description: Unique identifier for the pool
+        owner:
+          type: string
+          description: UUID of the user who made the pool, missing on older pools
         name:
           type: string
           description: Name of the pool
