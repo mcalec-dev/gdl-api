@@ -1,3 +1,4 @@
+const { pipeline } = require('stream/promises')
 const mongoose = require('mongoose')
 const { GridFSBucket, ObjectId } = require('mongodb')
 const log = require('./logHandler')
@@ -37,34 +38,28 @@ function initGridFS(dbName = 'gdl') {
 function getGridFS() {
   return gridFSBucket
 }
-/** @param {Buffer} fileBuffer @param {string} filename @param {{ contentType?: string, metadata?: Record<string, unknown> }} [options] */
-async function uploadFile(fileBuffer, filename, options = {}) {
+/** @param {import('stream').Readable} source @param {string} filename @param {{ contentType?: string, size?: number, metadata?: Record<string, unknown> }} [options] */
+async function uploadFile(source, filename, options = {}) {
+  const bucket = requireBucket()
+  const uploadStream = bucket.openUploadStream(filename, {
+    metadata: {
+      uploadedAt: new Date(),
+      originalName: filename,
+      mimeType: options.contentType,
+      size: options.size,
+      ...options.metadata,
+    },
+  })
   try {
-    const bucket = requireBucket()
-    const uploadStream = bucket.openUploadStream(filename, {
-      metadata: {
-        uploadedAt: new Date(),
-        originalName: filename,
-        mimeType: options.contentType,
-        size: fileBuffer.length,
-        ...options.metadata,
-      },
-    })
-    return new Promise((resolve, reject) => {
-      uploadStream.end(fileBuffer)
-      uploadStream.on('finish', () => {
-        log.debug(`File uploaded: ${filename} (ID: ${uploadStream.id})`)
-        resolve(uploadStream.id)
-      })
-      uploadStream.on('error', (/** @type {any} */ error) => {
-        log.error('Upload error:', error)
-        reject(error)
-      })
-    })
+    await pipeline(source, uploadStream)
   } catch (error) {
+    // removes the chunks that were already written
+    await uploadStream.abort().catch(() => undefined)
     log.error('uploadFile error:', error)
     throw error
   }
+  log.debug(`File uploaded: ${filename} (ID: ${uploadStream.id})`)
+  return uploadStream.id
 }
 /** @param {string | import('mongodb').ObjectId} fileId @returns {import('stream').Readable} */
 function downloadFile(fileId) {
