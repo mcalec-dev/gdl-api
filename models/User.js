@@ -1,6 +1,7 @@
 const mongoose = require('mongoose')
+const log = require('../utils/logHandler')
 
-module.exports = mongoose.model(
+const User = mongoose.model(
   'User',
   new mongoose.Schema(
     {
@@ -51,3 +52,14 @@ module.exports = mongoose.model(
     { unique: true, partialFilterExpression: { email: { $gt: '' } } }
   )
 )
+
+// mongoose doesn't replace an index that already exists, and only reports it here
+User.on('index', (error) => {
+  if (!error) return
+  log.error(
+    'Failed to build a user index, after an upgrade drop the old email_1 and sessions.uuid_1:',
+    error.message
+  )
+})
+
+module.exports = User
