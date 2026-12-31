@@ -71,7 +71,7 @@ Build and run the standalone image:
 
 ```sh
 cp .env.example .env
-# Set SESSION_SECRET and adjust MONGODB_URL / REDIS_URL for the standalone container.
+# Set SESSION_SECRET (at least 32 characters) and adjust MONGODB_URL / REDIS_URL for the standalone container.
 docker build -t gdl-api .
 docker run --rm --env-file .env \
   -e BASE_DIR=/data \
@@ -80,7 +80,7 @@ docker run --rm --env-file .env \
   gdl-api
 ```
 
-For a local MongoDB and Redis stack, set `MONGODB_URL=mongodb://mongodb:27017/gdl` and `REDIS_URL=redis://redis:6379` in `.env`, set a strong `SESSION_SECRET`, then run:
+For a local MongoDB and Redis stack, set `MONGODB_URL=mongodb://mongodb:27017/gdl` and `REDIS_URL=redis://redis:6379` in `.env`, set `SESSION_SECRET` to at least 32 random characters, then run:
 
 ```sh
 docker compose up --build

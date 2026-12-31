@@ -100,6 +100,7 @@ const IP_LIST = 'must be addresses, subnets, loopback, linklocal or uniquelocal'
 
 const text = z.string()
 const trimmed = z.string().trim()
+const sessionSecret = text.min(32, 'must be at least 32 characters')
 const boolean = trimmed.pipe(z.stringbool({ error: 'must be true or false' }))
 const integer = converted(parseInteger, 'must be a whole number')
 const byteSize = converted(parseBytes, 'must be a size like 500KB or 100MB')
@@ -164,7 +165,7 @@ const settings = z.object({
   REDIS_URL: trimmed.optional(),
   REDIS_CACHE_TTL_SECONDS: seconds.default(300),
   REDIS_CACHE_PATCH_FLAG: trimmed.default('gdl.redis.cache.layer.patched'),
-  SESSION_SECRET: text,
+  SESSION_SECRET: sessionSecret,
   CORS_ALLOWED_ORIGINS: stringArray.default([]),
   COOKIE_MAX_AGE: duration.prefault('30d'),
   MAX_DEPTH: integer.default(50),
@@ -260,9 +261,12 @@ function loadConfig() {
   if (result.success) return result.data
   const problems = result.error.issues.map((issue) => {
     const name = String(issue.path[0])
-    return name in values
-      ? `${name} ${issue.message}, got "${values[name]}"`
-      : `${name} ${issue.code === 'custom' ? issue.message : 'is required'}`
+    if (!(name in values)) {
+      return `${name} ${issue.code === 'custom' ? issue.message : 'is required'}`
+    }
+    // a rejected secret must not end up in the logs
+    if (name === 'SESSION_SECRET') return `${name} ${issue.message}`
+    return `${name} ${issue.message}, got "${values[name]}"`
   })
   throw new Error(
     `Invalid settings:\n${[...new Set(problems)].map((problem) => `- ${problem}`).join('\n')}`
