@@ -3,6 +3,7 @@ const { BASE_DIR } = /** @type {any} */ (require('../../config'))
 const log = require('../logHandler')
 const sendResponse = require('../resUtils')
 const { getFileMime } = require('./mimeAndHash')
+const { queueImageTask } = require('../image/queue')
 
 // types a browser can run scripts from
 const SCRIPTABLE_MIME = /^text\/html$|[/+]xml$/i
@@ -26,24 +27,29 @@ async function sendStoredFile(res, filePath) {
 }
 
 /**
- * Pipes a processed image and handles damaged files, since an unhandled stream
- * error would stop the whole server.
+ * Processes an image when it's its turn, and sends it.
  *
  * @param {import('express').Response} res
  * @param {import('sharp').Sharp} image
  * @param {string} errorMessage
  */
-function sendImageStream(res, image, errorMessage) {
-  image.on('error', (error) => {
-    log.error(`${errorMessage}:`, error)
-    if (res.headersSent) {
-      res.destroy()
-      return
-    }
+async function sendImage(res, image, errorMessage) {
+  let data
+  try {
+    // nothing to do for a client that left while waiting
+    data = await queueImageTask(async () =>
+      res.destroyed ? null : image.toBuffer()
+    )
+  } catch (/** @type {any} */ error) {
     res.removeHeader('Content-Disposition')
-    sendResponse.error(res, 500, errorMessage)
-  })
-  image.pipe(res)
+    if (error?.status === 503) {
+      res.set('Retry-After', '5')
+      return sendResponse.error(res, 503, error.message)
+    }
+    log.error(`${errorMessage}:`, error)
+    return sendResponse.error(res, 500, errorMessage)
+  }
+  if (data) res.end(data)
 }
 
-module.exports = { sendStoredFile, sendImageStream }
+module.exports = { sendStoredFile, sendImage }

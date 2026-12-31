@@ -182,6 +182,7 @@ const settings = z.object({
   OAUTH_PROVIDERS: stringArray.default([]),
   FILE_UPLOAD_LIMIT: byteSize.default(100 * 1024 * 1024),
   HASH_ALGORITHM: text.optional(),
+  IMAGE_CONCURRENCY: integer.default(2),
   MAX_PIXELS: integer.default(10000),
   MAX_SCALE: integer.default(1000),
   MAX_BUFFER_SIZE: byteSize.optional(),

@@ -847,6 +847,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Too many images are waiting to be processed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /files/{collection}/{author}/{splat}*:
     get:
       tags:
@@ -969,6 +975,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Requested file operation is not implemented or transcoding is disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Too many images are waiting to be processed
           content:
             application/problem+json:
               schema:

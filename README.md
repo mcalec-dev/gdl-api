@@ -17,7 +17,7 @@ root/              # defined with `BASE_DIR`
 └─ collection/
   └─ author/
     ├─ subdir/         # support for subdirectories (`MAX_DEPTH`)
-    ├─ image.png       # supports resizing and other image processing (`MAX_BUFFER_SIZE` `MAX_SCALE` `MAX_PIXELS`)
+    ├─ image.png       # supports resizing and other image processing (`MAX_BUFFER_SIZE` `MAX_SCALE` `MAX_PIXELS` `IMAGE_CONCURRENCY`)
     ├─ image.png.json  # sidecar json (`SIDECAR_FILE` `SIDECAR_FILE_EXTENSION`)
     ├─ video.mp4       # transcoding support via ffmpeg (`TRANSCODE_VIDEO` `TRANSCODE_AUDIO`)
     ├─ audio.wav

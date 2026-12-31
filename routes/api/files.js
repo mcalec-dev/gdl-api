@@ -35,7 +35,7 @@ const { convertImage } = require('../../utils/image/convert.js')
 const { applyMetadata } = require('../../utils/image/metadata.js')
 const { cacheControl } = require('../../utils/cacheControl')
 const { getFileMime } = require('../../utils/file/mimeAndHash')
-const { sendStoredFile, sendImageStream } = require('../../utils/file/send')
+const { sendStoredFile, sendImage } = require('../../utils/file/send')
 
 router.get(
   '/',
@@ -243,7 +243,7 @@ router.get(
               'X-Content-Type-Options': 'nosniff',
             })
             await upsertAccessedItem(realPath)
-            return sendImageStream(
+            return await sendImage(
               res,
               convertedTransformer,
               'Failed to convert image to gif'
@@ -261,7 +261,7 @@ router.get(
           await upsertAccessedItem(realPath)
           if (!image) return await sendStoredFile(res, realPath)
           res.type((await getFileMime(realPath)) || 'application/octet-stream')
-          return sendImageStream(
+          return await sendImage(
             res,
             image,
             resized ? 'Failed to resize image' : 'Failed to process image'
