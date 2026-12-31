@@ -26,6 +26,8 @@ let eventsBound = false
 let isZoomed = false
 /** @type {(() => void) | null} */
 let releaseFocus = null
+/** @type {string | null} */
+let originalFallback = null
 
 /**
  * Returns all required viewer markup, or null on a page without the viewer partial.
@@ -159,6 +161,19 @@ function getPlaybackUrl(item, url) {
 }
 
 /**
+ * Plays the original file when the converted one fails.
+ *
+ * @param {Event} event Error event of the video or audio element.
+ * @returns {void}
+ */
+function playOriginal(event) {
+  const media = /** @type {HTMLMediaElement} */ (event.currentTarget)
+  if (!originalFallback || !media.error) return
+  media.src = originalFallback
+  originalFallback = null
+}
+
+/**
  * Updates navigation button state.
  *
  * @param {ViewerElements} elements Viewer DOM references.
@@ -212,6 +227,7 @@ function showViewer(index) {
   clearMedia(elements)
   const source = getMediaUrl(item)
   const playback = getPlaybackUrl(item, source)
+  originalFallback = playback === source ? null : source
   if (item.type === 'image') {
     elements.image.src =
       utils.constructURL(source, {
@@ -343,6 +359,8 @@ async function setupViewerEvents() {
     return { closeViewer, next, prev, isZoomed: () => isZoomed }
   eventsBound = true
   elements.close.addEventListener('click', closeViewer)
+  elements.video.addEventListener('error', playOriginal)
+  elements.audio.addEventListener('error', playOriginal)
   elements.next.addEventListener('click', next)
   elements.prev.addEventListener('click', prev)
   elements.open.addEventListener('click', () => {
