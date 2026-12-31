@@ -128,7 +128,7 @@ these are unused or have no effect, but some are still relevant and removing the
 - `utils/pathUtils.js`: `normalizeAndEncodePath` and `hasAllowedFileExtension`
 - `utils/authUtils.js`: `requireAnyRole` and `requireAuth`
 - `utils/file/listing.js`: the `isRoot` option and the second `DISALLOWED_DIRS` check
-  - keep the `DISALLOWED_FILES` check, it catches dotfiles
+  - the `DISALLOWED_FILES` check beside it is redundant too now that `isExcluded()` hides dotfiles
 - cache clears for keys nothing writes: `pool:<uuid>:true` and `files:`
 - small ones:
   - the second `currentUser.oauth` check when unlinking in `routes/api/auth/provider.js`
