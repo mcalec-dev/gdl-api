@@ -8,7 +8,8 @@ services:
         INSTALL_FFMPEG: ${INSTALL_FFMPEG:-false}
     restart: unless-stopped
     ports:
-      - '3030:${PORT:-3030}'
+      # only this host, for a reverse proxy. published ports get past UFW
+      - '127.0.0.1:3030:${PORT:-3030}'
     env_file:
       - .env
     environment:

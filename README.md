@@ -87,7 +87,7 @@ cp .env.example .env
 docker build -t gdl-api .
 docker run --rm --env-file .env \
   -e BASE_DIR=/data \
-  -p "3030:${PORT:-3030}" \
+  -p "127.0.0.1:3030:${PORT:-3030}" \
   -v "$(pwd)/data:/data" \
   gdl-api
 ```
@@ -99,12 +99,14 @@ docker compose up --build
 ```
 
 Compose uses the service names `mongodb` and `redis` automatically and persists application files and MongoDB data in named volumes.
+Both commands publish port `3030` on the host's loopback address only, so put a reverse proxy in front to serve other machines. To publish it on every interface instead, remove `127.0.0.1:`, knowing that Docker's published ports get past firewalls such as UFW.
+
 Keep the API at one replica while the in-process cron tasks are enabled, since synchronization, statistics, cleanup, and session cleanup are started by every web process.
 
 Set `BASE_PATH` when serving the application behind a URL prefix such as `/gdl`. The server routes and rendered frontend requests support that prefix;
 the reverse proxy must forward the prefix unchanged and terminate HTTPS when production secure cookies are enabled.
 
-Behind a reverse proxy, set `TRUST_PROXY` to its address, such as `loopback` for one on the same host. No `X-Forwarded-*` header is trusted otherwise, so all visitors share one rate limit and production logins fail.
+Behind a reverse proxy, set `TRUST_PROXY` to its address, such as `loopback` for one on the same host. No `X-Forwarded-*` header is trusted otherwise, so all visitors share one rate limit and production logins fail. In Docker, a proxy on the host arrives from Docker's network rather than loopback, so use `uniquelocal` there.
 
 There are two health checks, both under `/<BASE_PATH>` when prefixed and both returning HTTP `204` when they pass:
 
