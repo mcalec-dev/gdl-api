@@ -1,0 +1,13 @@
+<% if (vite.enabled) { %>
+  <script type="module" src="<%= vite.origin %>/public/js/<%= entry %>.js"></script>
+<% } else { %>
+  <% const assets = viteAssets[entry] %>
+  <% if (!assets) throw new Error(`Missing Vite assets for entry: ${entry}`) %>
+  <% for (const css of assets.css) { %>
+    <link rel="stylesheet" href="<%= basePath || '' %>/build/<%= css %>">
+  <% } %>
+  <% for (const imported of assets.imports) { %>
+    <link rel="modulepreload" href="<%= basePath || '' %>/build/<%= imported %>">
+  <% } %>
+  <script type="module" src="<%= basePath || '' %>/build/<%= assets.file %>"></script>
+<% } %>

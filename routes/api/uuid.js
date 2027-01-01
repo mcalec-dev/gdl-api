@@ -6,7 +6,7 @@ const log = require('../../utils/logHandler')
 const sendResponse = require('../../utils/resUtils')
 const cache = require('../../utils/cache')
 const { cacheControl } = require('../../utils/cacheControl')
-const { checkETag } = require('../../utils/etag')
+const { isBlockedPath } = require('../../utils/file/accessPolicy')
 
 router.get(
   ['/:uuid/:type', '/:uuid/:type/'],
@@ -23,30 +23,25 @@ router.get(
       return sendResponse.error(res, 400, 'Invalid type parameter')
     }
     try {
-      const entry = await cache.wrap(`uuid:${uuid}:${type}`, 300, async () => {
-        const directoryEntry = await Directory.findOne({
-          uuid: { $eq: uuid },
-        }).lean()
-        const fileEntry = await File.findOne({ uuid: { $eq: uuid } }).lean()
-        if (type === 'file')
-          return fileEntry ? { kind: 'file', data: fileEntry } : null
-        if (type === 'directory')
-          return directoryEntry
-            ? { kind: 'directory', data: directoryEntry }
-            : null
+      const found = await cache.wrap(`uuid:${uuid}:${type}`, 300, async () => {
+        const query = { uuid: { $eq: uuid } }
+        if (type === 'file') {
+          const file = await File.findOne(query).lean()
+          return file ? { kind: 'file', data: file } : null
+        }
+        if (type === 'directory') {
+          const directory = await Directory.findOne(query).lean()
+          return directory ? { kind: 'directory', data: directory } : null
+        }
         return null
       })
+      // checked outside the cache, which can outlive a change to the rules
+      const blocked = found && (await isBlockedPath(found.data.paths?.relative))
+      const entry = blocked ? null : found
       if (type === 'file') {
         if (!entry || entry.kind !== 'file') {
           log.debug('File not found for UUID:', uuid)
           return sendResponse.error(res, 404, 'File not found')
-        }
-        if (
-          'hash' in entry.data &&
-          typeof entry.data.hash === 'string' &&
-          checkETag(req, res, entry.data.hash)
-        ) {
-          return
         }
         return sendResponse(res, 200).json(entry.data)
       } else if (type === 'directory') {
@@ -54,7 +49,6 @@ router.get(
           log.debug('Directory not found for UUID:', uuid)
           return sendResponse.error(res, 404, 'Directory not found')
         }
-        if (checkETag(req, res, entry.data.modified)) return
         return sendResponse(res, 200).json(entry.data)
       } else {
         log.debug('Invalid type parameter value:', type)

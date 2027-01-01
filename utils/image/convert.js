@@ -1,9 +1,10 @@
 const sharp = require('sharp')
 const log = require('../logHandler')
+const { getScaledSize } = require('./resize')
 
-/** @typedef {{ q?: number, w?: number, h?: number, x?: number, k?: keyof import('sharp').KernelEnum }} ResizeInput */
+/** @import { ConvertInput } from './types' */
 
-/** @param {string} imagePath @param {string} format @param {ResizeInput} [options={}] */
+/** @param {string} imagePath @param {string} format @param {ConvertInput} [options={}] */
 async function convertImage(imagePath, format, { q, w, h, x, k } = {}) {
   let transformer
   try {
@@ -17,11 +18,8 @@ async function convertImage(imagePath, format, { q, w, h, x, k } = {}) {
           log.warn('Could not read metadata for scaled conversion')
           return null
         }
-        w = Math.round(metadata.width * (x / 100))
-        h = Math.round(metadata.height * (x / 100))
         resizeOptions = {
-          width: w,
-          height: h,
+          ...getScaledSize(metadata.width, metadata.height, x),
           // if kernel is not provided, use mitchell for downscaling and lanczos3 for upscaling
           kernel: k || (x < 100 ? 'mitchell' : 'lanczos3'),
         }
@@ -84,7 +82,8 @@ async function convertImage(imagePath, format, { q, w, h, x, k } = {}) {
         return null
     }
     return transformer
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
+    if (error?.status === 400) throw error
     log.error('Sharp convert error:', error)
     return null
   }

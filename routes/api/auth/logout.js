@@ -1,6 +1,3 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
 const User = require('../../../models/User')
@@ -13,7 +10,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     return sendResponse.error(res, 401, 'Not logged in')
   }
   const user = /** @type {any} */ (req.user)
-  const session = /** @type {SessionWithUuid} */ (req.session)
+  const session = req.session
   const sessionUuid = session.uuid
   log.debug('Logging out user:', user.username)
   try {

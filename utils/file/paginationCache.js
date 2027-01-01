@@ -1,7 +1,11 @@
 const log = require('../logHandler')
-const { cacheGetManyJson, cacheSetManyJson } = require('../db/bulkCache.js')
-const { redisDeletePattern } = require('../db/redisClient')
-const { REDIS_URL } = /** @type {any} */ (require('../../config'))
+const { toForwardSlash } = require('../pathUtils')
+const {
+  redisDeletePattern,
+  redisGetManyJson,
+  redisSetMany,
+} = require('../db/redisClient')
+const { REDIS_URL, REDIS_CACHE_TTL_SECONDS } = require('../../config')
 
 /**
  * @param {string} dirPath
@@ -9,7 +13,7 @@ const { REDIS_URL } = /** @type {any} */ (require('../../config'))
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
+ * @param {string} origin
  */
 function getPaginationCacheKey(
   dirPath,
@@ -17,14 +21,12 @@ function getPaginationCacheKey(
   limit,
   sortBy,
   direction,
-  includeMetadata
+  origin
 ) {
-  const normalized = String(dirPath || '')
-    .replace(/\\/g, '/')
-    .replace(/\/+$/, '')
+  const normalized = toForwardSlash(String(dirPath || '')).replace(/\/+$/, '')
   const keyDir = normalized || '/'
-  const metaFlag = includeMetadata ? '1' : '0'
-  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:m${metaFlag}`
+  // entries contain full urls, so each origin needs its own page
+  return `listing:v2:${keyDir}:p${page}:l${limit}:${sortBy}:${direction}:${origin}`
 }
 
 /**
@@ -33,7 +35,7 @@ function getPaginationCacheKey(
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
+ * @param {string} origin
  */
 async function getCachedPaginationResult(
   dirPath,
@@ -41,7 +43,7 @@ async function getCachedPaginationResult(
   limit,
   sortBy,
   direction,
-  includeMetadata
+  origin
 ) {
   try {
     const key = getPaginationCacheKey(
@@ -50,9 +52,9 @@ async function getCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata
+      origin
     )
-    const cached = await cacheGetManyJson([key])
+    const cached = await redisGetManyJson([key], REDIS_URL)
     const result = cached[key]
     if (result && Array.isArray(result.items)) {
       log.debug('Cache hit for pagination:', { dirPath, page, limit })
@@ -71,7 +73,7 @@ async function getCachedPaginationResult(
  * @param {number} limit
  * @param {string} sortBy
  * @param {string} direction
- * @param {boolean} includeMetadata
+ * @param {string} origin
  * @param {any[]} items
  * @param {number} totalCount
  */
@@ -81,7 +83,7 @@ async function setCachedPaginationResult(
   limit,
   sortBy,
   direction,
-  includeMetadata,
+  origin,
   items,
   totalCount
 ) {
@@ -92,7 +94,7 @@ async function setCachedPaginationResult(
       limit,
       sortBy,
       direction,
-      includeMetadata
+      origin
     )
     const cacheEntries = {
       [key]: {
@@ -100,7 +102,7 @@ async function setCachedPaginationResult(
         totalCount: totalCount,
       },
     }
-    await cacheSetManyJson(cacheEntries)
+    await redisSetMany(cacheEntries, REDIS_URL, REDIS_CACHE_TTL_SECONDS)
   } catch (/** @type {any} */ error) {
     log.debug('Pagination cache write failed:', error?.message)
   }
@@ -109,9 +111,7 @@ async function setCachedPaginationResult(
 /** @param {string} dirPath */
 async function invalidatePaginationCache(dirPath) {
   try {
-    const normalized = String(dirPath || '')
-      .replace(/\\/g, '/')
-      .replace(/\/+$/, '')
+    const normalized = toForwardSlash(String(dirPath || '')).replace(/\/+$/, '')
     const keyDir = normalized || '/'
     await redisDeletePattern(`listing:v2:${keyDir}:*`, REDIS_URL)
   } catch (/** @type {any} */ error) {

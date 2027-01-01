@@ -3,16 +3,20 @@ const fs = require('fs').promises
 const uuid = require('uuid')
 const sharp = require('sharp')
 const File = require('../../models/File')
-const { buildPaths, deriveCollectionAuthor } = require('../pathUtils')
+const {
+  buildPaths,
+  deriveCollectionAuthor,
+  toForwardSlash,
+} = require('../pathUtils')
 const { getImageMeta } = require('../image/metadata.js')
 const { isImageFile, isVideoFile, isAudioFile } = require('./typeGuards')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile } = require('./sidecar')
+const { invalidatePathCaches } = require('./cacheInvalidation')
+const { buildSearchText } = require('../search/searchText')
 const log = require('../logHandler')
 const { spawnFfprobe } = require('../ffmpeg/ffprobe')
 const config = /** @type {any} */ (require('../../config'))
-const { invalidateFileMetadataCache } = require('./metadataCache')
-const { invalidatePaginationCache } = require('./paginationCache')
 
 const { BASE_DIR, BASE_PATH } = config
 
@@ -31,6 +35,7 @@ const fileFields = new Set([
   'sidecar',
   'hash',
   'uuid',
+  'searchText',
 ])
 
 /** @param {unknown} value */
@@ -104,7 +109,8 @@ async function checkFileRecord(localPath, knownRecord = null) {
     return { found: false, updated: false, valid: null }
   }
   const record =
-    knownRecord || (await File.findOne({ 'paths.local': localPath }))
+    knownRecord ||
+    (await File.findOne({ 'paths.local': localPath }).select('+searchText'))
   if (!record) return { found: false, updated: false, valid: null }
   let stats
   try {
@@ -114,9 +120,9 @@ async function checkFileRecord(localPath, knownRecord = null) {
     return { found: true, updated: false, valid: null }
   }
   const valid = await checkMediaIntegrity(localPath)
-  const relativePath = path
-    .relative(path.resolve(BASE_DIR), localPath)
-    .replace(/\\/g, '/')
+  const relativePath = toForwardSlash(
+    path.relative(path.resolve(BASE_DIR), localPath)
+  )
   const paths = buildPaths(BASE_DIR, relativePath, BASE_PATH) || {
     local: localPath,
     relative: relativePath,
@@ -182,6 +188,9 @@ async function checkFileRecord(localPath, knownRecord = null) {
       unknownFields.map((field) => [field, 1])
     )
   }
+  // also repairs one left behind by a change to the searched fields
+  const searchText = buildSearchText({ ...record.toObject(), ...updates })
+  if (record.searchText !== searchText) updates.searchText = searchText
   if (Object.keys(updates).length === 0) {
     return { found: true, updated: false, valid }
   }
@@ -193,16 +202,13 @@ async function checkFileRecord(localPath, knownRecord = null) {
       ...(unset ? { $unset: unset } : {}),
     }
   )
-  await Promise.all([
-    invalidateFileMetadataCache(relativePath),
-    invalidatePaginationCache(path.dirname(localPath)),
-  ])
+  await invalidatePathCaches(localPath, relativePath)
   return { found: true, updated: true, valid }
 }
 
 /** @returns {Promise<{ checked: number, updated: number, invalid: number }>} */
 async function checkAllFileRecords() {
-  const cursor = File.find({}).cursor()
+  const cursor = File.find({}).select('+searchText').cursor()
   let checked = 0
   let updated = 0
   let invalid = 0

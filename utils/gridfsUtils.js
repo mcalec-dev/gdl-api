@@ -1,3 +1,4 @@
+const { pipeline } = require('stream/promises')
 const mongoose = require('mongoose')
 const { GridFSBucket, ObjectId } = require('mongodb')
 const log = require('./logHandler')
@@ -18,17 +19,17 @@ function toObjectId(fileId) {
 async function findFileById(fileId) {
   const bucket = requireBucket()
   const objectId = toObjectId(fileId)
-  const files = await bucket.find({ _id: objectId }).toArray()
   return {
     objectId,
-    file: files[0],
+    file: await bucket.find({ _id: objectId }).next(),
   }
 }
-function initGridFS(dbName = 'gdl') {
+function initGridFS() {
   try {
-    const db = /** @type {any} */ (mongoose.connection.getClient().db(dbName))
+    // the database MONGODB_URL names
+    const db = /** @type {any} */ (mongoose.connection.db)
     gridFSBucket = new GridFSBucket(db)
-    log.info('GridFS bucket initialized for database:', dbName)
+    log.info('GridFS bucket initialized for database:', db.databaseName)
     return gridFSBucket
   } catch (error) {
     log.error('Error initializing GridFS:', error)
@@ -38,63 +39,32 @@ function initGridFS(dbName = 'gdl') {
 function getGridFS() {
   return gridFSBucket
 }
-/** @param {Buffer} fileBuffer @param {string} filename @param {{ contentType?: string, metadata?: Record<string, unknown> }} [options] */
-async function uploadFile(fileBuffer, filename, options = {}) {
+/** @param {import('stream').Readable} source @param {string} filename @param {{ contentType?: string, size?: number, metadata?: Record<string, unknown> }} [options] */
+async function uploadFile(source, filename, options = {}) {
+  const bucket = requireBucket()
+  const uploadStream = bucket.openUploadStream(filename, {
+    metadata: {
+      uploadedAt: new Date(),
+      originalName: filename,
+      mimeType: options.contentType,
+      size: options.size,
+      ...options.metadata,
+    },
+  })
   try {
-    const bucket = requireBucket()
-    const uploadStream = bucket.openUploadStream(filename, {
-      metadata: {
-        uploadedAt: new Date(),
-        originalName: filename,
-        mimeType: options.contentType,
-        size: fileBuffer.length,
-        ...options.metadata,
-      },
-    })
-    return new Promise((resolve, reject) => {
-      uploadStream.end(fileBuffer)
-      uploadStream.on('finish', () => {
-        log.debug(`File uploaded: ${filename} (ID: ${uploadStream.id})`)
-        resolve(uploadStream.id)
-      })
-      uploadStream.on('error', (/** @type {any} */ error) => {
-        log.error('Upload error:', error)
-        reject(error)
-      })
-    })
+    await pipeline(source, uploadStream)
   } catch (error) {
+    // removes the chunks that were already written
+    await uploadStream.abort().catch(() => undefined)
     log.error('uploadFile error:', error)
+    throw error
   }
+  log.debug(`File uploaded: ${filename} (ID: ${uploadStream.id})`)
+  return uploadStream.id
 }
-/** @param {string | import('mongodb').ObjectId} fileId */
-async function downloadFile(fileId) {
-  try {
-    const bucket = requireBucket()
-    const objectId = toObjectId(fileId)
-    const downloadStream = bucket.openDownloadStream(objectId)
-    return new Promise(
-      (
-        /** @type {(value: Buffer) => void} */ resolve,
-        /** @type {(reason?: any) => void} */ reject
-      ) => {
-        /** @type {Buffer[]} */
-        const chunks = []
-        downloadStream.on('data', (/** @type {Buffer} */ chunk) =>
-          chunks.push(chunk)
-        )
-        downloadStream.on('end', () => {
-          log.debug(`File downloaded: ${objectId}`)
-          resolve(Buffer.concat(chunks))
-        })
-        downloadStream.on('error', (/** @type {any} */ error) => {
-          log.error('Download error:', error)
-          reject(error)
-        })
-      }
-    )
-  } catch (error) {
-    log.error('downloadFile error:', error)
-  }
+/** @param {string | import('mongodb').ObjectId} fileId @returns {import('stream').Readable} */
+function downloadFile(fileId) {
+  return requireBucket().openDownloadStream(toObjectId(fileId))
 }
 /** @param {string | import('mongodb').ObjectId} fileId */
 async function getFileInfo(fileId) {
@@ -116,14 +86,9 @@ async function deleteFile(fileId) {
     log.error('deleteFile error:', error)
   }
 }
-async function listFiles(query = {}, options = {}) {
-  try {
-    const bucket = requireBucket()
-    return await bucket.find(query, options).toArray()
-  } catch (error) {
-    log.error('listFiles error:', error)
-    throw error
-  }
+/** @returns {import('mongodb').FindCursor<import('mongodb').GridFSFile>} */
+function listFiles(query = {}, options = {}) {
+  return requireBucket().find(query, options)
 }
 /** @param {string | import('mongodb').ObjectId} fileId */
 async function fileExists(fileId) {

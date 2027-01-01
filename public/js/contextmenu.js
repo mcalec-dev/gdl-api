@@ -9,6 +9,8 @@ import { lockScroll, unlockScroll } from './helpers/scroll.js'
 /** @typedef {HTMLDivElement & {_currentMenuData?: ContextMenuData, _originalPosition?: {left: number, top: number}}} ContextMenuElement */
 /** @type {ContextMenuElement | null} */
 let contextMenu = null
+/** @type {Element | null} */
+let menuOpener = null
 /** @type {((event: PointerEvent) => void) | null} */
 let _contextOutsideHandler = null
 /** @type {ContextIcons | null} */
@@ -52,6 +54,15 @@ export function createContextMenu() {
     document.body.appendChild(contextMenu)
   }
   contextMenu.hidden = true
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && contextMenu?.hidden === false)
+      hideContextMenu()
+  })
+  contextMenu.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget
+    if (contextMenu?.hidden || !(next instanceof Node)) return
+    if (!contextMenu?.contains(next)) hideContextMenu()
+  })
 }
 
 /**
@@ -62,8 +73,11 @@ export function createContextMenu() {
 function hideContextMenu() {
   unlockScroll()
   if (!contextMenu) return
+  const hadFocus = contextMenu.contains(document.activeElement)
   contextMenu.style.display = 'none'
   contextMenu.hidden = true
+  if (hadFocus && menuOpener instanceof HTMLElement)
+    menuOpener.focus({ preventScroll: true })
   document.querySelectorAll('.submenu-container').forEach((el) => el.remove())
   if (_contextOutsideHandler) {
     document.removeEventListener('pointerdown', _contextOutsideHandler, true)
@@ -183,6 +197,7 @@ function showGenericContextMenu(e, itemElem, menuItemsCallback) {
   if (!contextMenu) createContextMenu()
   if (!contextMenu) return
   const menu = contextMenu
+  menuOpener = document.activeElement
   menu.innerHTML = ''
   const menuData = menuItemsCallback(itemElem, e)
   if (!menuData || !menuData.items) return
@@ -194,6 +209,7 @@ function showGenericContextMenu(e, itemElem, menuItemsCallback) {
     top: parseInt(menu.style.top),
   }
   setupContextMenuHandlers()
+  menu.querySelector('button')?.focus({ preventScroll: true })
   if (_contextOutsideHandler) {
     document.removeEventListener('pointerdown', _contextOutsideHandler, true)
     _contextOutsideHandler = null
@@ -240,12 +256,13 @@ function renderContextMenu(menuData, container) {
       menuItemsContainer.appendChild(dividerEl)
       return
     }
-    const item = document.createElement('div')
+    const item = document.createElement('button')
+    item.type = 'button'
     item.className =
       'px-2 py-1 rounded-lg cursor-pointer flex items-center gap-2 menu-item justify-between'
     item.dataset.index = index.toString()
     item.dataset.hasSubmenu = submenu ? 'true' : 'false'
-    const leftContent = document.createElement('div')
+    const leftContent = document.createElement('span')
     leftContent.className = 'flex items-center gap-2'
     leftContent.innerHTML = `
       <span class="w-3.5 h-3.5 stroke-white stroke-2">${icon}</span>
@@ -253,6 +270,7 @@ function renderContextMenu(menuData, container) {
     `
     item.appendChild(leftContent)
     if (submenu) {
+      item.ariaExpanded = 'false'
       const chevron = document.createElement('span')
       chevron.className = 'w-4 h-4 stroke-white stroke-2 ml-auto'
       chevron.dataset.chevron = 'true'
@@ -274,7 +292,8 @@ function renderContextMenu(menuData, container) {
           submenuWrapper.appendChild(dividerEl)
           return
         }
-        const subItem = document.createElement('div')
+        const subItem = document.createElement('button')
+        subItem.type = 'button'
         subItem.className =
           'px-2 py-1 rounded-lg cursor-pointer flex items-center gap-2 menu-item submenu-item whitespace-nowrap'
         subItem.dataset.parentIndex = index.toString()
@@ -420,6 +439,9 @@ function toggleSubmenu(menuItem, parentIndex) {
     if (wrapper !== submenuWrapper) {
       wrapper.classList.add('hidden')
       const parentIdx = parseInt(wrapper.dataset.parentIndex || '')
+      menu
+        .querySelector(`.menu-item[data-index="${parentIdx}"]`)
+        ?.setAttribute('aria-expanded', 'false')
       const chevron = /** @type {HTMLElement | null} */ (
         menu.querySelector(
           `.menu-item[data-index="${parentIdx}"] [data-chevron]`
@@ -430,6 +452,7 @@ function toggleSubmenu(menuItem, parentIndex) {
       }
     }
   })
+  menuItem.ariaExpanded = String(isHidden)
   if (isHidden) {
     submenuWrapper.classList.remove('hidden')
     const chevron = /** @type {HTMLElement | null} */ (

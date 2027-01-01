@@ -28,8 +28,21 @@ async function getImageMeta(imagePath) {
   }
 }
 
-/** @param {string} imagePath */
-async function applyMetadata(imagePath) {
+/**
+ * Sets the quality without changing the format of the image. Sharp uses its own
+ * default for each format when no quality is given.
+ *
+ * @param {import('sharp').Sharp} image
+ * @param {number} [quality]
+ */
+function applyQuality(image, quality) {
+  if (quality === undefined) return image
+  const options = { quality, force: false }
+  return image.jpeg(options).png(options).webp(options).avif(options)
+}
+
+/** @param {string} imagePath @param {number} [quality] */
+async function applyMetadata(imagePath, quality) {
   if (!imagePath) {
     log.debug(
       'Cannot apply image metadata:',
@@ -58,7 +71,7 @@ async function applyMetadata(imagePath) {
     const transformer = sharp(imagePath).withMetadata({
       exif,
     })
-    return transformer
+    return applyQuality(transformer, quality)
   } catch (error) {
     log.error('Failed to apply image metadata to:', imagePath, error)
     return null
@@ -68,5 +81,6 @@ async function applyMetadata(imagePath) {
 module.exports = {
   getSafeMtime,
   getImageMeta,
+  applyQuality,
   applyMetadata,
 }

@@ -5,7 +5,7 @@
 			"name": "sync",
 			"enabled": true,
 			"startup": true,
-			"interval": "0 0 * * *",
+			"interval": "0 1 * * *",
 			"manual": true
 		},
 		{

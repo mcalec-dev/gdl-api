@@ -1,23 +1,11 @@
 const File = require('../../models/File')
+const Pool = require('../../models/Pool')
+const { userHasRole } = require('../authUtils')
+const log = require('../logHandler')
+const sendResponse = require('../resUtils')
+const { withoutBlocked } = require('../file/accessPolicy')
 
-/**
- * @typedef {{ local: string, relative: string, remote: string }} FilePaths
- * @typedef {{ uuid?: unknown }} FileInputObject
- * @typedef {{ uuid?: unknown }} FileUuidDocument
- * @typedef {{
- *   name: string,
- *   paths?: FilePaths | null,
- *   size: number,
- *   type: string,
- *   collection: string,
- *   author: string,
- *   mime: string,
- *   created: Date,
- *   modified: Date,
- *   hash: string,
- *   uuid: string
- * }} FileResult
- */
+/** @import { FileInputObject, FileResult, FileUuidDocument } from './types' */
 
 /**
  * @param {unknown} value
@@ -136,7 +124,7 @@ async function findFilesByUuids(fileUuids) {
     ),
   ]
   if (normalizedRefs.length === 0) return []
-  return File.find(
+  const files = await File.find(
     { uuid: { $in: normalizedRefs } },
     {
       name: 1,
@@ -154,9 +142,42 @@ async function findFilesByUuids(fileUuids) {
   )
     .sort({ modified: -1 })
     .lean()
+  return withoutBlocked(files)
+}
+
+/**
+ * Only the user who made a pool, or an admin, may change it.
+ *
+ * @type {import('express').RequestHandler}
+ */
+async function requirePoolOwner(req, res, next) {
+  const { uuid } = req.params
+  if (!isValidUuidParam(uuid)) {
+    return sendResponse.error(res, 400, 'Invalid UUID parameter')
+  }
+  try {
+    const pool = await Pool.findOne(
+      { uuid: { $eq: uuid } },
+      { owner: 1 }
+    ).lean()
+    if (!pool) return sendResponse.error(res, 404, 'Pool not found')
+    const user = /** @type {any} */ (req.user)
+    if (pool.owner !== user.uuid && !userHasRole(user, 'admin')) {
+      return sendResponse.error(
+        res,
+        403,
+        'Only the owner or an admin can change this pool'
+      )
+    }
+    return next()
+  } catch (error) {
+    log.error('Error checking the pool owner:', error)
+    return sendResponse.error(res, 500, 'Internal Server Error')
+  }
 }
 
 module.exports = {
+  requirePoolOwner,
   normalizeTags,
   isValidUuidParam,
   isNonEmptyArray,

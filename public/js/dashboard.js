@@ -4,6 +4,8 @@ import * as utils from './index.js'
 /** @typedef {{uuid?: string, created?: string | number, modified?: string | number, expires?: string | number, ip?: string, useragent?: string}} UserSession */
 /** @typedef {{username?: string, email?: string, roles?: string[], created?: string | number, modified?: string | number, uuid?: string, oauth?: Record<string, OAuthProvider>, sessions?: UserSession[]}} DashboardData */
 
+const element = utils.createElement
+
 /**
  * Checks whether an unknown API value is a non-array object.
  *
@@ -12,22 +14,6 @@ import * as utils from './index.js'
  */
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
-}
-
-/**
- * Creates an HTML element with optional class names and plain text.
- *
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag Element tag.
- * @param {string} [className=''] CSS class names.
- * @param {string} [text=''] Plain text content.
- * @returns {HTMLElementTagNameMap[K]} Created element.
- */
-function element(tag, className = '', text = '') {
-  const created = document.createElement(tag)
-  created.className = className
-  created.textContent = text
-  return created
 }
 
 /**

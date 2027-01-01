@@ -1,0 +1,6 @@
+@import 'tailwindcss' source(none);
+@import './globals.css';
+@import './files.css';
+
+@source '../../views';
+@source '../js';

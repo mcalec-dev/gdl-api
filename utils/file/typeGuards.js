@@ -1,7 +1,20 @@
 const path = require('path')
-const log = require('../logHandler')
 const { DISALLOWED_EXTENSIONS } = /** @type {any} */ (require('../../config'))
 const { isSidecarFile } = require('./sidecar')
+
+/** @import { Kernel } from './types' */
+
+/** @type {readonly Kernel[]} */
+const VALID_KERNELS = [
+  'nearest',
+  'cubic',
+  'linear',
+  'mitchell',
+  'lanczos2',
+  'lanczos3',
+  'mks2013',
+  'mks2021',
+]
 
 /** @param {string} filePath */
 function hasAllowedExtension(filePath) {
@@ -31,44 +44,20 @@ function hasAnyExtension(filename, extensions) {
   return extensions.some((ext) => normalized.endsWith(ext))
 }
 
-/** @param {string | null | undefined} param */
-function allowedQualityParams(param) {
-  const ALLOWED_PARAMS = {
-    0: 'default',
-    1: 'low',
-    2: 'medium',
-    3: 'high',
-  }
-  if (param === undefined) return undefined
-  const normalized = String(param).trim()
-  if (!normalized) return null
-  if (Object.prototype.hasOwnProperty.call(ALLOWED_PARAMS, normalized)) {
-    return normalized
-  }
-  log.warn('Invalid quality parameter:', param)
-  return null
+/** @param {number} quality */
+function isValidQuality(quality) {
+  return Number.isInteger(quality) && quality >= 1 && quality <= 100
 }
 
-/** @param {string} param */
+/** @param {unknown} param @returns {param is Kernel} */
 function isValidKernel(param) {
-  const VAILD_KERNELS = [
-    'nearest',
-    'cubic',
-    'linear',
-    'mitchell',
-    'lanczos2',
-    'lanczos3',
-    'mks2013',
-    'mks2021',
-  ]
-  return (
-    typeof param === 'string' && VAILD_KERNELS.includes(param.toLowerCase())
-  )
+  return VALID_KERNELS.some((kernel) => kernel === param)
 }
 
 /** @param {string} filename */
 function isDocFile(filename) {
-  return hasAnyExtension(filename, ['.doc', '.docx'])
+  // mammoth cannot read the older .doc format, those are sent as they are
+  return hasAnyExtension(filename, ['.docx'])
 }
 
 /** @param {string} filename */
@@ -103,6 +92,7 @@ function isDisallowedExtension(filename) {
 }
 
 module.exports = {
+  VALID_KERNELS,
   hasAllowedExtension,
   hasAnyExtension,
   isDocFile,
@@ -111,6 +101,6 @@ module.exports = {
   isAudioFile,
   isSwfFile,
   isDisallowedExtension,
-  allowedQualityParams,
+  isValidQuality,
   isValidKernel,
 }

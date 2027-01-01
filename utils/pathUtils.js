@@ -1,15 +1,8 @@
 const path = require('path')
 const log = require('./logHandler')
-const filenameReservedRegexModule = /** @type {any} */ (
-  require('filename-reserved-regex')
-)
-const filenameReservedRegex =
-  filenameReservedRegexModule.default || filenameReservedRegexModule
-const windowsReservedNameRegex =
-  filenameReservedRegexModule.windowsReservedNameRegex ||
-  filenameReservedRegexModule.default?.windowsReservedNameRegex
 const normalizePath = require('normalize-path')
 const resolvePath = require('resolve-path')
+const slash = require('slash').default
 
 /** @param {string} filePath */
 const pathExists = async (filePath) => {
@@ -23,63 +16,50 @@ const pathExists = async (filePath) => {
 }
 
 /**
+ * A drive that isn't mounted leaves an empty folder behind.
+ *
+ * @param {string} dirPath
+ */
+const isEmptyFolder = async (dirPath) => {
+  const names = await require('fs').promises.readdir(dirPath)
+  return names.every((name) => name.startsWith('.'))
+}
+
+/**
  * @param {string} s
  * @returns {string}
  */
 const normalizeString = (s) => s.trim().normalize('NFC')
 
+/** @param {string} value */
+const fwdSlash = (value) => slash(value)
+
 /**
  * @param {string | null | undefined} input
- * @returns {string | null}
+ * @returns {string | null} the unchanged name, or null when it is not allowed
  */
-const sanitizePathComponent = (input) => {
+const validatePathComponent = (input) => {
   if (!input) return null
-  const normalizedInput = normalizeString(String(input))
-  if (!normalizedInput || /^[.\s]+$/.test(normalizedInput)) {
+  const name = String(input)
+  // on windows a colon opens a file stream, which gets past the exclude rules
+  const forbidden = process.platform === 'win32' ? /[\\/\0:]/ : /[\\/\0]/
+  if (name === '.' || name === '..' || forbidden.test(name)) {
     log.info('Rejected path component:', input)
     return null
   }
-  let sanitized = normalizedInput
-  sanitized = sanitized.replace(/[<>:"/\\|?*]/g, '_')
-  sanitized = [...sanitized]
-    .map((character) => {
-      const code = character.charCodeAt(0)
-      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? '_' : character
-    })
-    .join('')
-    sanitized = sanitized.replace(/^\.+/, '_')
-    let trailingDotIndex = sanitized.length
-    while (trailingDotIndex > 0 && sanitized[trailingDotIndex - 1] === '.') {
-      trailingDotIndex -= 1
-    }
-    sanitized = sanitized.slice(0, trailingDotIndex)
-  sanitized = sanitized.replace(/_+/g, '_')
-  sanitized = sanitized.trim()
-  if (!sanitized || sanitized.startsWith('.')) {
-    log.info('Rejected path component:', input)
-    return null
-  }
-  if (
-    filenameReservedRegex().test(sanitized) ||
-    windowsReservedNameRegex().test(sanitized)
-  ) {
-    sanitized = `${sanitized}_`
-  }
-  return sanitized
+  return name
 }
 
 /**
  * @param {string | string[] | null | undefined} rawPath
  * @returns {string[] | null}
  */
-const sanitizePathSegments = (rawPath) => {
+const validatePathSegments = (rawPath) => {
   if (!rawPath) return null
-  const parts = (Array.isArray(rawPath) ? rawPath : [rawPath])
-    .flatMap((segment) => String(segment).split('/'))
-    .filter(Boolean)
-  const sanitized = parts.map(sanitizePathComponent)
-  if (sanitized.some((component) => component == null)) return null
-  return /** @type {string[]} */ (sanitized)
+  const parts = (
+    Array.isArray(rawPath) ? rawPath : String(rawPath).split('/')
+  ).filter(Boolean)
+  return parts.every(validatePathComponent) ? parts : null
 }
 
 /**
@@ -91,21 +71,28 @@ const safePath = (baseDir, ...pathComponents) => {
   try {
     const segments = pathComponents
       .filter((c) => c != null && c !== '')
-      .flatMap((c) => {
-        const str = String(c)
-        return str
-          .split('/')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      })
-      .map(sanitizePathComponent)
+      .flatMap((c) => String(c).split('/'))
       .filter(Boolean)
+    if (!segments.every(validatePathComponent)) return null
     if (segments.length === 0) return path.resolve(baseDir)
     return resolvePath(baseDir, segments.join('/'))
   } catch (error) {
     log.info('safePath rejected:', error)
     return null
   }
+}
+
+/**
+ * The full form of a path that is inside the directory, or null for any other.
+ *
+ * @param {string} directory
+ * @param {string} filePath
+ */
+const pathInside = (directory, filePath) => {
+  const resolved = path.resolve(filePath)
+  return resolved.startsWith(path.resolve(directory) + path.sep)
+    ? resolved
+    : null
 }
 
 /**
@@ -157,14 +144,17 @@ const validateRequestParams = (params) => {
   if (!params || typeof params !== 'object') {
     return { collection: null, author: null, splat: null, isValid: false }
   }
-  const collection = sanitizePathComponent(params.collection)
-  const author = sanitizePathComponent(params.author)
-  const splatParts = params.splat ? sanitizePathSegments(params.splat) : null
+  const collection = validatePathComponent(params.collection)
+  const author = validatePathComponent(params.author)
+  const splatParts = params.splat ? validatePathSegments(params.splat) : null
   return {
     collection,
     author,
     splat: splatParts ? splatParts.join('/') : null,
-    isValid: collection !== null,
+    isValid:
+      collection !== null &&
+      (!params.author || author !== null) &&
+      (!params.splat || splatParts !== null),
   }
 }
 
@@ -215,7 +205,7 @@ const buildPaths = (localBase, relativePath, baseApiPath = '') => {
       return null
     }
     const rel = relativePath ? normalizePath(relativePath) : ''
-    if (rel && !sanitizePathSegments(rel)) {
+    if (rel && !validatePathSegments(rel)) {
       log.warn('Invalid path segments in buildPaths:', rel)
       return null
     }
@@ -242,10 +232,7 @@ const deriveCollectionAuthor = (relativePath) => {
     if (!relativePath || typeof relativePath !== 'string')
       return { collection: null, author: null }
     const parts = normalizePath(relativePath).split('/').filter(Boolean)
-    return {
-      collection: parts[0] ? sanitizePathComponent(parts[0]) : null,
-      author: parts[1] ? sanitizePathComponent(parts[1]) : null,
-    }
+    return { collection: parts[0] || null, author: parts[1] || null }
   } catch (error) {
     log.error('Error in deriveCollectionAuthor:', error)
     return { collection: null, author: null }
@@ -254,15 +241,18 @@ const deriveCollectionAuthor = (relativePath) => {
 
 module.exports = {
   normalizeString,
+  toForwardSlash: fwdSlash,
   normalizePath,
   normalizeAndEncodePath,
-  sanitizePathComponent,
-  sanitizePathSegments,
+  validatePathComponent,
+  validatePathSegments,
   safePath,
   isPathSafe,
+  pathInside,
   validateRequestParams,
   safeApiPath,
   pathExists,
+  isEmptyFolder,
   hasAllowedFileExtension,
   buildPaths,
   deriveCollectionAuthor,

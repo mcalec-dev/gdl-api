@@ -1,6 +1,3 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
 const User = require('../../../models/User')
@@ -57,7 +54,7 @@ router.delete(
         return sendResponse.error(res, 404, 'Session not found')
       }
       log.info('Revoked session:', sessionUuid, 'for user:', user.username)
-      const session = /** @type {SessionWithUuid} */ (req.session)
+      const session = req.session
       if (session.uuid === sessionUuid) {
         return session.destroy((error) => {
           if (error) {

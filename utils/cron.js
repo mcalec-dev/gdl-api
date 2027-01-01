@@ -3,18 +3,16 @@ const path = require('path')
 const { pathToFileURL } = require('url')
 const cron = require('node-cron')
 const log = require('./logHandler')
+
+/** @import { CronConfig, CronTaskDefinition, RegisteredTask } from './types' */
+
 const configPath = path.join(__dirname, '..', 'cron.json')
 const tasksPath = path.join(__dirname, '..', 'tasks')
 
 /** @type {Map<string, RegisteredTask>} */
 let registeredTasks = new Map()
 let maintenanceTaskRunning = false
-
-/**
- * @typedef {{ name: string, enabled?: boolean, startup?: boolean, manual?: boolean, interval?: string | null }} CronTaskDefinition
- * @typedef {{ enabled?: boolean, tasks: CronTaskDefinition[] }} CronConfig
- * @typedef {{ definition: CronTaskDefinition, handler: Function, timer?: import('node-cron').ScheduledTask, running: boolean }} RegisteredTask
- */
+let stopped = false
 
 /** @param {CronTaskDefinition} task */
 function assertTaskDefinition(task) {
@@ -102,11 +100,14 @@ async function startCron() {
   for (const definition of config.tasks) {
     if (definition.enabled === false) continue
     const handler = await loadTask(definition.name)
+    // a startup task can still be running when the server shuts down
+    if (stopped) return
     /** @type {RegisteredTask} */
     const task = { definition, handler, running: false }
     registeredTasks.set(definition.name, task)
     if (definition.startup === true) {
       await executeTask(definition.name)
+      if (stopped) return
     }
     if (typeof definition.interval === 'string') {
       task.timer = cron.schedule(definition.interval, () => {
@@ -128,6 +129,7 @@ async function runTask(name) {
 }
 
 function stopCron() {
+  stopped = true
   for (const task of registeredTasks.values()) {
     if (!task.timer) continue
     task.timer.stop()

@@ -59,6 +59,17 @@ function extractCacheId(filter) {
   return null
 }
 
+/** The id, only if the filter asks for nothing else. @param {any} filter */
+function extractLookupId(filter) {
+  const keys = Object.keys(filter || {})
+  if (keys.length !== 1 || !['_id', 'id', 'uuid'].includes(keys[0])) return null
+  const value = filter[keys[0]]
+  if (value?.constructor === Object && Object.keys(value).join() !== '$eq') {
+    return null
+  }
+  return extractCacheId(filter)
+}
+
 /** @param {any} value @returns {(string | number)[]} */
 function extractCacheIds(value) {
   if (!value || typeof value !== 'object') return []
@@ -163,6 +174,7 @@ module.exports = {
   getCacheKey,
   extractValue,
   extractCacheId,
+  extractLookupId,
   extractCacheIds,
   toPlainDocument,
   invalidateFromFilter,

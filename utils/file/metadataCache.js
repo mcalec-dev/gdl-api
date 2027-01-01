@@ -1,7 +1,10 @@
 const log = require('../logHandler')
-const { cacheGetManyJson, cacheSetManyJson } = require('../db/bulkCache.js')
-const { redisDel } = require('../db/redisClient')
-const { REDIS_URL } = /** @type {any} */ (require('../../config'))
+const {
+  redisDel,
+  redisGetManyJson,
+  redisSetMany,
+} = require('../db/redisClient')
+const { REDIS_URL, REDIS_CACHE_TTL_SECONDS } = require('../../config')
 const File = require('../../models/File')
 
 /** @param {string} relativePath */
@@ -29,7 +32,7 @@ async function getCachedFileMetadata(relativePaths) {
     const cacheKeys = relativePaths.map((relativePath) =>
       getFileMetadataCacheKey(relativePath)
     )
-    const keyValueMap = await cacheGetManyJson(cacheKeys)
+    const keyValueMap = await redisGetManyJson(cacheKeys, REDIS_URL)
     const metadataMap = /** @type {Record<string, any>} */ ({})
     const missingPaths = /** @type {string[]} */ ([])
     relativePaths.forEach((relativePath, index) => {
@@ -74,7 +77,7 @@ async function setCachedFileMetadata(metadataMap) {
         mime: value?.mime || null,
       }
     })
-    await cacheSetManyJson(cacheEntries)
+    await redisSetMany(cacheEntries, REDIS_URL, REDIS_CACHE_TTL_SECONDS)
   } catch (/** @type {any} */ error) {
     log.debug('Redis setEx failed for file metadata cache:', error?.message)
   }

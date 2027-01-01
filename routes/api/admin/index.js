@@ -1,7 +1,7 @@
 const router = require('express').Router()
 const log = require('../../../utils/logHandler')
 const { requireRole } = require('../../../utils/authUtils')
-const { getHostUrl } = require('../../../utils/urlUtils')
+const { createApiUrl } = require('../../../utils/urlUtils')
 const sendResponse = require('../../../utils/resUtils')
 const User = require('../../../models/User')
 const Directory = require('../../../models/Directory')
@@ -25,7 +25,7 @@ router.get(
   cacheControl('noStore'),
   requireRole('admin'),
   async (req, res) => {
-    const baseURL = (await getHostUrl(req)) + '/api'
+    const apiUrl = await createApiUrl(req)
     if (!req.user) {
       log.warn('Unauthorized access attempt to admin dashboard')
       return sendResponse.error(res, 401, 'Unauthorized')
@@ -56,8 +56,8 @@ router.get(
           flags,
         },
         urls: {
-          announcements: baseURL + '/admin/announcements',
-          tasks: baseURL + '/admin/tasks',
+          announcements: apiUrl('/admin/announcements'),
+          tasks: apiUrl('/admin/tasks'),
         },
       })
     } catch (error) {
@@ -240,7 +240,7 @@ router.post(
   requireRole('admin'),
   async (req, res) => {
     await cache.purge()
-    return sendResponse(res, 201).json({ message: 'Cache purged' })
+    return sendResponse(res, 204)
   }
 )
 

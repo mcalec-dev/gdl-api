@@ -3,10 +3,14 @@ const fs = require('fs').promises
 const { isDeepStrictEqual } = require('node:util')
 const uuid = require('uuid')
 const log = require('../logHandler')
+const cache = require('../cache')
 const {
   normalizePath,
+  toForwardSlash,
   buildPaths,
   deriveCollectionAuthor,
+  pathExists,
+  isEmptyFolder,
 } = require('../pathUtils')
 const { BASE_DIR, BASE_PATH, UPSERT_ON_ACCESS, STAT_FILE_SIZE } =
   /** @type {any} */ (require('../../config'))
@@ -15,8 +19,8 @@ const File = require('../../models/File')
 const { getStoredSize } = require('./listing')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile, isSidecarObject } = require('./sidecar')
-const { invalidateFileMetadataCache } = require('./metadataCache')
-const { invalidatePaginationCache } = require('./paginationCache')
+const { invalidatePathCaches } = require('./cacheInvalidation')
+const { buildSearchText } = require('../search/searchText')
 const HASH_PENDING_META_KEY = '__gdlHashPending'
 
 /** @param {unknown} hash */
@@ -63,21 +67,6 @@ function hasChangedFields(record, update) {
         : stored
     return !isDeepStrictEqual(current, value)
   })
-}
-
-/** @param {string} localPath @param {string} relativePath @param {boolean} [isDirectory] */
-async function invalidatePathCaches(
-  localPath,
-  relativePath,
-  isDirectory = false
-) {
-  const invalidations = [invalidatePaginationCache(path.dirname(localPath))]
-  if (isDirectory) {
-    invalidations.push(invalidatePaginationCache(localPath))
-  } else {
-    invalidations.push(invalidateFileMetadataCache(relativePath))
-  }
-  await Promise.all(invalidations)
 }
 
 /** @type {Promise<void> | null} */
@@ -228,28 +217,27 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
       }
     }
     if (!existing) {
+      const record = {
+        ...fileObj,
+        paths: {
+          local: fileObj.paths.local || null,
+          relative: fileObj.paths.relative || null,
+          remote: fileObj.paths.remote || null,
+        },
+        uuid: fileObj.uuid || uuid.v4() || null,
+        size: fileObj.size || 0,
+        type: fileObj.type || null,
+        collection: fileObj.collection || null,
+        mime: fileObj.mime || null,
+        hash: hash || null,
+        created: fileObj.created || null,
+        modified: fileObj.modified || null,
+        meta: { ...fileObj.meta },
+        sidecar: isSidecarObject(fileObj.sidecar) ? fileObj.sidecar : null,
+      }
       const createdFile = await File.findOneAndUpdate(
         filter,
-        {
-          $set: {
-            ...fileObj,
-            paths: {
-              local: fileObj.paths.local || null,
-              relative: fileObj.paths.relative || null,
-              remote: fileObj.paths.remote || null,
-            },
-            uuid: fileObj.uuid || uuid.v4() || null,
-            size: fileObj.size || 0,
-            type: fileObj.type || null,
-            collection: fileObj.collection || null,
-            mime: fileObj.mime || null,
-            hash: hash || null,
-            created: fileObj.created || null,
-            modified: fileObj.modified || null,
-            meta: { ...fileObj.meta },
-            sidecar: isSidecarObject(fileObj.sidecar) ? fileObj.sidecar : null,
-          },
-        },
+        { $set: { ...record, searchText: buildSearchText(record) } },
         {
           upsert: true,
           returnDocument: 'after',
@@ -292,9 +280,11 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
           ? { result: existing, isNew: false, updated: false }
           : existing
       }
+      const stored = existing.toObject?.() ?? existing
+      const searchText = buildSearchText({ ...stored, ...update })
       existing = await File.findOneAndUpdate(
         filter,
-        { $set: update },
+        { $set: { ...update, searchText } },
         { returnDocument: 'after' }
       )
       await invalidatePathCaches(fileObj.paths.local, fileObj.paths.relative)
@@ -312,6 +302,7 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
 
 /** @param {string} realPath */
 async function upsertAccessedItem(realPath) {
+  if (!UPSERT_ON_ACCESS) return null
   if (!realPath) {
     log.debug('No path provided for upsert')
     return null
@@ -319,9 +310,9 @@ async function upsertAccessedItem(realPath) {
   try {
     const stats = await fs.stat(realPath)
     const name = path.basename(realPath)
-    const relative = path
-      .relative(path.resolve(BASE_DIR), realPath)
-      .replace(/\\/g, '/')
+    const relative = toForwardSlash(
+      path.relative(path.resolve(BASE_DIR), realPath)
+    )
     const paths = buildPaths(BASE_DIR, relative, BASE_PATH)
     const remote = paths?.remote
     const local = paths?.local || normalizePath(realPath)
@@ -337,7 +328,6 @@ async function upsertAccessedItem(realPath) {
             remote,
           },
           size: getStoredSize(stats, true),
-          type: 'directory',
           collection,
           author,
           tags: [],
@@ -407,29 +397,19 @@ async function upsertAccessedItem(realPath) {
  * @param {string} realPath
  * @param {boolean} [isDirectory]
  */
-async function maybeUpsertAccessed(realPath, isDirectory = false) {
-  if (UPSERT_ON_ACCESS === 'false') return
-  if (UPSERT_ON_ACCESS === 'file' && isDirectory) return
-  if (UPSERT_ON_ACCESS === 'dir' && !isDirectory) return
-  try {
-    await upsertAccessedItem(realPath)
-  } catch (err) {
-    log.error('Background upsertAccessedItem failed:', err)
-  }
-}
-/**
- * @param {string} realPath
- * @param {boolean} [isDirectory]
- */
 async function deleteEntry(realPath, isDirectory) {
   if (!realPath) return
-  let pathExists = true
   try {
-    await fs.access(realPath)
-  } catch {
-    pathExists = false
+    // an unreadable path or an unmounted library is not a deletion
+    if (await pathExists(realPath)) return
+    if (await isEmptyFolder(BASE_DIR)) {
+      log.warn('Library is empty, keeping the record of:', realPath)
+      return
+    }
+  } catch (error) {
+    log.warn('Could not check the path, keeping its record:', realPath, error)
+    return
   }
-  if (pathExists) return
   try {
     if (isDirectory === true) {
       await Directory.findOneAndDelete({
@@ -444,16 +424,31 @@ async function deleteEntry(realPath, isDirectory) {
         Directory.findOneAndDelete({ 'paths.local': realPath }),
       ])
     }
-    const relativePath = path
-      .relative(path.resolve(BASE_DIR), realPath)
-      .replace(/\\/g, '/')
+    const relativePath = toForwardSlash(
+      path.relative(path.resolve(BASE_DIR), realPath)
+    )
     await invalidatePathCaches(realPath, relativePath, isDirectory !== false)
   } catch (error) {
     log.error('Error deleting DB entry:', error)
     return
   }
 }
+/** Removes records that were saved before hidden files were skipped. */
+async function removeHiddenEntries() {
+  const hidden = { 'paths.relative': /(^|[\\/])\./ }
+  const [files, directories] = await Promise.all([
+    File.deleteMany(hidden),
+    Directory.deleteMany(hidden),
+  ])
+  const removed = files.deletedCount + directories.deletedCount
+  if (removed === 0) return
+  // cached searches and lookups can still hold them
+  await cache.purge()
+  log.info(`Removed ${removed} record(s) of hidden files and folders`)
+}
+
 module.exports = {
+  removeHiddenEntries,
   isValidFileHash,
   isFileHashPending,
   withHashPending,
@@ -463,6 +458,5 @@ module.exports = {
   upsertDirectoryEntry,
   upsertFileEntry,
   upsertAccessedItem,
-  maybeUpsertAccessed,
   deleteEntry,
 }

@@ -4,6 +4,7 @@ const ms = require('ms')
 const log = require('./logHandler')
 const config = /** @type {any} */ (require('../config'))
 const { ensureRedisClient, closeRedisClient } = require('./db/redisClient')
+const { mongoOptions } = require('./db/mongoOptions')
 const MONGODB_URL = config.MONGODB_URL
 const REDIS_URL = config.REDIS_URL
 const COOKIE_MAX_AGE = config.COOKIE_MAX_AGE
@@ -47,6 +48,11 @@ function getCookieMaxAgeMs() {
   }
   return DEFAULT_COOKIE_MAX_AGE_MS
 }
+/** How far a stored expiry may fall behind before a request moves it forward. */
+function getSessionRefreshMs() {
+  return Math.min(getCookieMaxAgeMs() / 10, ms('1h'))
+}
+
 async function initSessionStore() {
   if (store) {
     return store
@@ -72,9 +78,10 @@ async function initSessionStore() {
     }
     const mongoStore = MongoStore.create({
       mongoUrl: MONGODB_URL,
+      mongoOptions: { ...mongoOptions },
       collectionName: 'sessions',
       ttl: ttlSeconds,
-      touchAfter: 24 * 3600,
+      touchAfter: Math.floor(getSessionRefreshMs() / 1000),
       autoRemove: 'native',
       unserialize: unserializeSession,
     })
@@ -134,6 +141,8 @@ async function countActiveSessions() {
   return typeof count === 'number' ? count : 0
 }
 async function shutdownSessionStore() {
+  // the mongodb store has a client of its own, which keeps the process alive
+  if (storeKind === 'mongo') await /** @type {any} */ (store).close()
   await closeRedisClient()
 }
 module.exports = {
@@ -141,6 +150,7 @@ module.exports = {
   getSessionStore,
   getSessionStoreKind,
   getCookieMaxAgeMs,
+  getSessionRefreshMs,
   countActiveSessions,
   shutdownSessionStore,
 }

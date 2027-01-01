@@ -5,6 +5,7 @@ const {
   getDbCacheSettings,
   getCacheKey,
   extractCacheId,
+  extractLookupId,
   toPlainDocument,
   invalidateFromFilter,
   writeDocToCache,
@@ -42,19 +43,25 @@ function initDbCacheLayer() {
     const filter = query.getFilter ? query.getFilter() : {}
     const cacheId = extractCacheId(filter)
     let targetCacheFilter = cacheId ? filter : null
-    if (collection && ['updateOne', 'replaceOne', 'deleteOne'].includes(op)) {
+    // a record with only some fields must not stand in for the whole one
+    const selectsFields = Object.keys(query.projection?.() || {}).length > 0
+    const needsTarget =
+      ['updateOne', 'replaceOne', 'deleteOne'].includes(op) ||
+      (selectsFields &&
+        ['findOneAndUpdate', 'findOneAndDelete'].includes(op))
+    if (collection && needsTarget) {
       try {
-        const target = await model.collection.findOne(filter, {
-          projection: { _id: 1, uuid: 1 },
-        })
+        // through mongoose, which casts values like a cached date string
+        const target = await model.findOne(filter, { _id: 1, uuid: 1 }).lean()
         if (target) targetCacheFilter = target
       } catch (/** @type {any} */ error) {
         log.debug('Could not resolve cache key for single-record update:', error)
       }
     }
     const lean = Boolean(query.mongooseOptions && query.mongooseOptions().lean)
-    if (collection && shouldUseReadThroughCache(op) && cacheId) {
-      const cacheKey = getCacheKey(collection, cacheId)
+    const lookupId = selectsFields ? null : extractLookupId(filter)
+    if (collection && shouldUseReadThroughCache(op) && lookupId) {
+      const cacheKey = getCacheKey(collection, lookupId)
       const cachedValue = await redisGet(cacheKey, settings.redisUrl)
       if (cachedValue) {
         try {
@@ -80,7 +87,7 @@ function initDbCacheLayer() {
       return result
     }
     if (shouldHandleWriteInvalidation(op)) {
-      if (op === 'findOneAndUpdate' && result) {
+      if (op === 'findOneAndUpdate' && result && !selectsFields) {
         await writeDocToCache(
           collection,
           result,
@@ -94,7 +101,7 @@ function initDbCacheLayer() {
       }
     }
     if (shouldHandleDeleteInvalidation(op)) {
-      if (op === 'findOneAndDelete' && result) {
+      if (op === 'findOneAndDelete' && result && !selectsFields) {
         await invalidateFromFilter(collection, result, settings.redisUrl)
       } else if (targetCacheFilter) {
         await invalidateFromFilter(collection, targetCacheFilter, settings.redisUrl)

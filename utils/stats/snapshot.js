@@ -11,60 +11,7 @@ const MAX_DEPTH = Number.isInteger(config.MAX_DEPTH)
   : 0
 const packageMetadata = require('../../package.json')
 
-/** @typedef {{ count: number, size: number }} FileTypeEntry */
-
-/**
- * @typedef {{
- *   files: number,
- *   size: number,
- *   lastModified: Date | null,
- *   fileTypes: Record<string, FileTypeEntry>,
- *   largestFileSize: number,
- *   smallestFileSize: number | null,
- * }} AggregationStats
- */
-
-/**
- * @typedef {{
- *   files: number,
- *   size: number,
- *   lastModified: Date | null,
- *   fileTypes: Record<string, FileTypeEntry>,
- *   largestFileSize: number,
- *   smallestFileSize: number | null,
- * }} CollectionDetail
- */
-
-/**
- * @typedef {{
- *   total: number,
- *   totalSize: number,
- *   totalFiles: number,
- *   totalDirectories: number,
- *   averageFileSize: number,
- *   largestFileSize: number,
- *   smallestFileSize: number | null,
- *   fileTypes: Record<string, FileTypeEntry>,
- *   details: Record<string, CollectionDetail>,
- * }} CollectionsSnapshot
- */
-
-/**
- * @typedef {{
- *   version: string | undefined,
- *   uptime: number,
- *   memory: NodeJS.MemoryUsage & { formatted?: { heapUsed: number, rss: number } },
- *   timestamp: string,
- *   node: string,
- * }} ApiStatsSnapshot
- */
-
-/**
- * @typedef {{
- *   api: ApiStatsSnapshot,
- *   collections: CollectionsSnapshot,
- * }} StatsSnapshot
- */
+/** @import { AggregationStats, ApiStatsSnapshot, CollectionDetail, FileTypeEntry, StatsSnapshot } from './types' */
 
 /** @returns {AggregationStats} */
 function createEmptyStats() {

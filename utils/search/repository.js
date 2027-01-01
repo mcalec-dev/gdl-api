@@ -2,6 +2,7 @@ const log = require('../logHandler')
 const File = require('../../models/File')
 const Directory = require('../../models/Directory')
 const config = require('../../config')
+const { isBlockedPath } = require('../file/accessPolicy')
 
 /** @returns {number} */
 function getMaxSearchResults() {
@@ -12,7 +13,29 @@ function getMaxSearchResults() {
   return value
 }
 
-/** @param {any} query @param {string} type */
+/**
+ * Reads until there are enough, so blocked records don't use up the limit.
+ *
+ * @param {any} model
+ * @param {any} query
+ */
+async function findAllowed(model, query) {
+  const max = getMaxSearchResults()
+  const records = []
+  for await (const record of model.find(query).lean().cursor()) {
+    if (await isBlockedPath(record.paths?.relative)) continue
+    records.push(record)
+    if (records.length === max) break
+  }
+  return records
+}
+
+/**
+ * Files and directories share most fields, so each result keeps its type.
+ *
+ * @param {any} query
+ * @param {string} type
+ */
 async function findLimited(query, type) {
   if (!query) return []
   if (type !== 'file' && type !== 'directory') {
@@ -20,10 +43,12 @@ async function findLimited(query, type) {
     return []
   }
   if (type === 'file') {
-    return File.find(query).limit(getMaxSearchResults()).lean()
+    const files = await findAllowed(File, query)
+    return files.map((file) => ({ ...file, entryType: type }))
   }
   if (type === 'directory') {
-    return Directory.find(query).limit(getMaxSearchResults()).lean()
+    const directories = await findAllowed(Directory, query)
+    return directories.map((directory) => ({ ...directory, entryType: type }))
   }
   log.warn('Unknown type for findLimited: %s', type)
   return []

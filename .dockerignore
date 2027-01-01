@@ -9,4 +9,7 @@ node_modules
 *.tmp
 coverage
 dist
-public/min
+logs
+public/build
+public/css/min
+public/json/licenses.json

@@ -2,8 +2,6 @@ let lockCount = 0
 let originalOverflow = ''
 
 /**
- * Prevents page scrolling while an overlay is open.
- *
  * @returns {void}
  */
 export function lockScroll() {
@@ -15,8 +13,6 @@ export function lockScroll() {
 }
 
 /**
- * Restores page scrolling after overlays close.
- *
  * @returns {void}
  */
 export function unlockScroll() {

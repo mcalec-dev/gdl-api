@@ -102,6 +102,7 @@ function renderFileTypes() {
   const entries = Object.entries(fileTypesData)
   if (!entries.length) return
   const { column, direction } = fileTypesSortConfig
+  markSortedHeader('#file-types-table', column, direction)
   entries.sort(([nameA, infoA], [nameB, infoB]) => {
     const valueA =
       column === 'type'
@@ -149,6 +150,7 @@ function renderCollectionDetails() {
   const entries = Object.entries(collectionDetailsData)
   if (!entries.length) return
   const { column, direction } = collectionSortConfig
+  markSortedHeader('#collection-table', column, direction)
   entries.sort(([nameA, infoA], [nameB, infoB]) => {
     /** @param {string} name @param {CollectionStats} info @returns {string | number} */
     const lookup = (name, info) => {
@@ -244,6 +246,16 @@ function updateSystemStats(data) {
       'flex justify-between px-2 py-1 rounded hover:bg-[#232329] transition directory-item'
     item.textContent = `${label}: ${value}`
     container.appendChild(item)
+  }
+}
+
+/** @param {string} table @param {string} column @param {string} direction */
+function markSortedHeader(table, column, direction) {
+  for (const header of document.querySelectorAll(`${table} th.sortable`)) {
+    if (!(header instanceof HTMLElement)) continue
+    if (header.dataset.column === column)
+      header.setAttribute('aria-sort', `${direction}ending`)
+    else header.removeAttribute('aria-sort')
   }
 }
 

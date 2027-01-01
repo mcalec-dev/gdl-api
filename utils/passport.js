@@ -4,7 +4,7 @@ const uuidv4 = require('uuid').v4
 const User = require('../models/User')
 const log = require('./logHandler')
 const { getRequestIp, getRequestUserAgent } = require('./requestUtils')
-const { consumeOAuthState } = require('./authUtils')
+const { createOAuthState } = require('./authUtils')
 const config = /** @type {any} */ (require('../config'))
 const HOST = typeof config.HOST === 'string' ? config.HOST : ''
 const BASE_PATH = typeof config.BASE_PATH === 'string' ? config.BASE_PATH : ''
@@ -97,25 +97,14 @@ async function ensureUniqueUsername(baseUsername) {
  * @param {any} profile
  * @param {string} provider
  * @param {(error: any, user?: any, info?: any) => void} done
- * @param {{ action?: 'login' | 'link', expectedUserId?: string, providerKey?: string }} [options]
+ * @param {string} [providerKey]
  */
-async function applyOAuthLogin(req, profile, provider, done, options = {}) {
-  const { action = 'login', expectedUserId, providerKey } = options
-  const stateToken =
-    typeof req?.query?.state === 'string' ? req.query.state : ''
-  const sessionState = stateToken
-    ? consumeOAuthState({
-        sessionId: req.sessionID,
-        provider,
-        state: stateToken,
-        action,
-        expectedUserId,
-      })
-    : null
-  if (stateToken && !sessionState) {
-    log.warn('Rejected OAuth callback for provider:', provider)
-    return done(new Error('Invalid or expired OAuth state'))
+async function applyOAuthLogin(req, profile, provider, done, providerKey) {
+  // set by the callback route once the state has been checked
+  if (!req.oauthState) {
+    return done(new Error('Missing OAuth state'))
   }
+  const { action, userId: expectedUserId } = req.oauthState
 
   const uuid = uuidv4()
   req.oauthSessionUuid = uuid
@@ -159,7 +148,7 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     currentUser.sessions.push(session)
     await currentUser.save()
     if (req?.session) {
-      /** @type {any} */ req.session.uuid = uuid
+      req.session.uuid = uuid
     }
     return done(null, currentUser)
   }
@@ -185,7 +174,7 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     user.sessions.push(session)
     await user.save()
     if (req?.session) {
-      /** @type {any} */ req.session.uuid = uuid
+      req.session.uuid = uuid
     }
     log.debug(`${provider} user authenticated successfully:`, user.username)
     return done(null, user)
@@ -212,11 +201,26 @@ async function applyOAuthLogin(req, profile, provider, done, options = {}) {
     },
   })
   if (req?.session) {
-    /** @type {any} */ req.session.uuid = uuid
+    req.session.uuid = uuid
   }
   log.debug(`Created new ${provider} user:`, createdUser.username)
   return done(null, createdUser)
 }
+
+// passport only keeps the PKCE verifier when a store creates the state. the
+// callback route has already checked the state when verify runs
+const oauthStateStore = /** @type {any} */ ({
+  /** @param {any} req @param {string} verifier @param {Parameters<typeof createOAuthState>[1]} input @param {object} meta @param {(error: any, state?: string) => void} done */
+  store(req, verifier, input, meta, done) {
+    createOAuthState(req, input, verifier)
+      .then((state) => done(null, state))
+      .catch(done)
+  },
+  /** @param {any} req @param {string} state @param {object} meta @param {(error: any, verifier?: string) => void} done */
+  verify(req, state, meta, done) {
+    done(null, req.oauthState?.codeVerifier)
+  },
+})
 
 if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
   const callbackURL = `https://${HOST}${BASE_PATH}/api/auth/provider/callback/github`
@@ -226,6 +230,8 @@ if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
         clientID: config.GITHUB_CLIENT_ID,
         clientSecret: config.GITHUB_CLIENT_SECRET,
         callbackURL: callbackURL,
+        pkce: true,
+        store: oauthStateStore,
         passReqToCallback: true,
       },
       /**
@@ -237,14 +243,13 @@ if (config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET) {
        */
       async (req, accessToken, refreshToken, profile, done) => {
         try {
-          const providerAction =
-            req?.user && req.isAuthenticated?.() ? 'link' : 'login'
-          return applyOAuthLogin(req, profile, 'github', done, {
-            action: providerAction,
-            expectedUserId:
-              providerAction === 'link' ? req.user?.uuid : undefined,
-            providerKey: 'oauth.github.id',
-          })
+          return await applyOAuthLogin(
+            req,
+            profile,
+            'github',
+            done,
+            'oauth.github.id'
+          )
         } catch (error) {
           log.error('Error in GitHub strategy:', error)
           return done(error)
@@ -271,19 +276,20 @@ if (config.DISCORD_CLIENT_ID && config.DISCORD_CLIENT_SECRET) {
           clientSecret: config.DISCORD_CLIENT_SECRET,
           callbackUrl: callbackURL,
           scope: ['identify', 'email'],
+          pkce: true,
+          store: oauthStateStore,
           passReqToCallback: true,
         },
         // @ts-ignore
         async (req, accessToken, refreshToken, profile, done) => {
           try {
-            const providerAction =
-              req?.user && req.isAuthenticated?.() ? 'link' : 'login'
-            return applyOAuthLogin(req, profile, 'discord', done, {
-              action: providerAction,
-              expectedUserId:
-                providerAction === 'link' ? req.user?.uuid : undefined,
-              providerKey: 'oauth.discord.id',
-            })
+            return await applyOAuthLogin(
+              req,
+              profile,
+              'discord',
+              done,
+              'oauth.discord.id'
+            )
           } catch (error) {
             log.error('Error in Discord strategy:', error)
             return done(error)

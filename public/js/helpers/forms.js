@@ -2,11 +2,9 @@ import { requestJson } from './api.js'
 import { getErrorMessage } from './ui.js'
 
 /**
- * Shows a form-level message without rendering unknown values as `undefined`.
- *
- * @param {HTMLElement | null} element Error message element.
- * @param {unknown} error Error-like value to display.
- * @param {string} [fallback='An error occurred'] Fallback display text.
+ * @param {HTMLElement | null} element
+ * @param {unknown} error
+ * @param {string} [fallback='An error occurred']
  * @returns {void}
  */
 export function showFormError(element, error, fallback = 'An error occurred') {
@@ -16,9 +14,7 @@ export function showFormError(element, error, fallback = 'An error occurred') {
 }
 
 /**
- * Hides a form-level error when the user begins another submission.
- *
- * @param {HTMLElement | null} element Error message element.
+ * @param {HTMLElement | null} element
  * @returns {void}
  */
 export function hideFormError(element) {
@@ -26,10 +22,8 @@ export function hideFormError(element) {
 }
 
 /**
- * Toggles an optional loading indicator for a form submission.
- *
- * @param {HTMLElement | null} element Loading indicator element.
- * @param {boolean} isLoading Whether the submission is in progress.
+ * @param {HTMLElement | null} element
+ * @param {boolean} isLoading
  * @returns {void}
  */
 export function setFormLoading(element, isLoading) {
@@ -37,12 +31,9 @@ export function setFormLoading(element, isLoading) {
 }
 
 /**
- * Sends a same-origin JSON form request and treats every non-2xx response as
- * a structured failure.
- *
- * @param {string} url Same-origin API endpoint.
- * @param {Record<string, unknown>} payload JSON request payload.
- * @returns {Promise<unknown>} Parsed API response, including null for 204.
+ * @param {string} url
+ * @param {Record<string, unknown>} payload
+ * @returns {Promise<unknown>}
  */
 export function submitJsonForm(url, payload) {
   return requestJson(url, {

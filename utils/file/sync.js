@@ -12,11 +12,16 @@ const {
   isDisallowedExtension,
 } = require('./typeGuards')
 const { getStoredSize, getStoredItemSize, isExcluded } = require('./listing')
-const { getFileMime, calculateFileHash } = require('./mimeAndHash')
+const {
+  getFileMime,
+  normalizeMimeType,
+  calculateFileHash,
+} = require('./mimeAndHash')
 const {
   ensureFileNameIndexAllowsDuplicates,
   upsertDirectoryEntry,
   upsertFileEntry,
+  removeHiddenEntries,
   getExistingFileEntry,
   isFileUnchanged,
   isValidFileHash,
@@ -117,7 +122,12 @@ async function scanAndSyncDirectory(
           hasMetaObject &&
           Object.keys(existing.meta).some((key) => key !== '__gdlHashPending')
         const needsMime =
-          !existing || !unchanged || options.forceRescan || !existing?.mime
+          !existing ||
+          !unchanged ||
+          options.forceRescan ||
+          !existing.mime ||
+          // saved before this type was corrected
+          normalizeMimeType(existing.mime, entry.name) !== existing.mime
         const needsMetadata =
           !existing ||
           !unchanged ||
@@ -214,6 +224,7 @@ async function syncAllFilesToDatabase(options = {}) {
     if (!stats.isDirectory()) {
       throw new Error(`${BASE_DIR} is not a directory`)
     }
+    await removeHiddenEntries()
     const dirStats = await scanAndSyncDirectory(BASE_DIR, '', 0, options)
     log.info(`Created ${dirStats.files.created} file entries`)
     log.info(`Updated ${dirStats.files.updated} file entries`)

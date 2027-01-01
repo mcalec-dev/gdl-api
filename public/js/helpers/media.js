@@ -129,6 +129,7 @@ const AUDIO_EXTENSIONS = new Set([
   'aac',
   'flac',
   'm4a',
+  'mka',
   'mp3',
   'oga',
   'ogg',
@@ -138,10 +139,8 @@ const AUDIO_EXTENSIONS = new Set([
 ])
 
 /**
- * Determines the display media type from a MIME type.
- *
- * @param {unknown} mime MIME type value.
- * @returns {MediaKind} Display media kind.
+ * @param {unknown} mime
+ * @returns {MediaKind}
  */
 export function getMediaKindFromMime(mime) {
   if (typeof mime !== 'string') return 'other'
@@ -156,10 +155,8 @@ export function getMediaKindFromMime(mime) {
 }
 
 /**
- * Determines the display media type from a file name or path.
- *
- * @param {unknown} value File name or path.
- * @returns {MediaKind} Display media kind.
+ * @param {unknown} value
+ * @returns {MediaKind}
  */
 export function getMediaKind(value) {
   const extension = getFileExtension(value)
@@ -173,11 +170,9 @@ export function getMediaKind(value) {
 }
 
 /**
- * Resolves the valid browser-safe container for a given video/audio transcode pair.
- *
- * @param {string | undefined} videoCodec Candidate video codec.
- * @param {string | undefined} audioCodec Candidate audio codec.
- * @returns {{container: string, videoCodec: string, audioCodec: string} | null} Compatible pair, or null when the combination is invalid.
+ * @param {string | undefined} videoCodec
+ * @param {string | undefined} audioCodec
+ * @returns {{container: string, videoCodec: string, audioCodec: string} | null}
  */
 export function getCompatibleTranscodePair(videoCodec, audioCodec) {
   const nextVideo =
@@ -185,7 +180,6 @@ export function getCompatibleTranscodePair(videoCodec, audioCodec) {
   const nextAudio =
     typeof audioCodec === 'string' ? audioCodec.toLowerCase() : ''
   if (!nextVideo) return null
-
   /** @type {Record<string, string[]>} */
   const compatibleAudio = {
     h264: ['aac', 'mp3'],
@@ -197,7 +191,6 @@ export function getCompatibleTranscodePair(videoCodec, audioCodec) {
     mkv: ['aac', 'mp3', 'opus', 'flac'],
     webm: ['opus', 'vorbis'],
   }
-
   const container =
     nextVideo === 'h264' || nextVideo === 'h265' || nextVideo === 'av1'
       ? 'mp4'
@@ -210,13 +203,10 @@ export function getCompatibleTranscodePair(videoCodec, audioCodec) {
             : nextVideo === 'webm'
               ? 'webm'
               : null
-
   if (!container) return null
   if (!nextAudio) return { container, videoCodec: nextVideo, audioCodec: '' }
-
   const supportedAudio = compatibleAudio[nextVideo]
   if (!supportedAudio || !supportedAudio.includes(nextAudio)) return null
-
   return {
     container,
     videoCodec: nextVideo,
@@ -225,19 +215,15 @@ export function getCompatibleTranscodePair(videoCodec, audioCodec) {
 }
 
 /**
- * Checks playback support for a concrete codec/container format.
- *
- * @param {TranscodeFormat} format Candidate output format.
- * @returns {Promise<boolean>} Whether the browser can play the format.
+ * @param {TranscodeFormat} format
+ * @returns {Promise<boolean>}
  */
 export async function canDecodeFormat(format) {
   const element = document.createElement(format.kind)
   const fallback = element.canPlayType(format.contentType) !== ''
-
   if (typeof navigator.mediaCapabilities?.decodingInfo !== 'function') {
     return fallback
   }
-
   try {
     const result =
       format.kind === 'audio'
@@ -267,10 +253,8 @@ export async function canDecodeFormat(format) {
 }
 
 /**
- * Returns browser-playable formats for a transcode selector.
- *
- * @param {'video' | 'audio'} kind Target media kind.
- * @returns {Promise<TranscodeFormat[]>} Supported formats in display order.
+ * @param {'video' | 'audio'} kind
+ * @returns {Promise<TranscodeFormat[]>}
  */
 export async function getSupportedTranscodeFormats(kind) {
   const formats =

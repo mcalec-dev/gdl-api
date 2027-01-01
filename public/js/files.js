@@ -175,6 +175,16 @@ function getPreviewUrl(entry, itemPath, kind) {
   return utils.constructURL(source, parameters) || source
 }
 
+/** The click bubbles to the card, the button makes it reachable by keyboard. @param {string} name @returns {HTMLButtonElement} */
+function createNameButton(name) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className =
+    'block w-full overflow-hidden text-left text-ellipsis text-nowrap'
+  button.textContent = name
+  return button
+}
+
 /** @param {FileEntry} entry Listing entry. @param {string} directory Current directory. @param {boolean} directoryOnly Whether the page has no files. @returns {HTMLDivElement} File-list card. */
 function createFileCard(entry, directory, directoryOnly) {
   const itemPath = normalizePath(
@@ -202,11 +212,7 @@ function createFileCard(entry, directory, directoryOnly) {
     const details = document.createElement('div')
     details.className = 'min-w-0 flex-1'
     details.append(
-      createTextElement(
-        'div',
-        entry.name,
-        'overflow-hidden text-ellipsis text-nowrap'
-      ),
+      createNameButton(entry.name),
       createTextElement(
         'div',
         utils.formatDate(entry.modified) || '',
@@ -237,6 +243,7 @@ function createFileCard(entry, directory, directoryOnly) {
     video.preload = 'metadata'
     video.muted = true
     video.src = previewUrl
+    video.ariaLabel = entry.name
     video.addEventListener('mouseenter', playPreview)
     video.addEventListener('mouseleave', resetPreview)
     card.append(video)
@@ -246,19 +253,16 @@ function createFileCard(entry, directory, directoryOnly) {
     audio.controls = true
     audio.preload = 'metadata'
     audio.src = previewUrl
+    audio.ariaLabel = entry.name
     card.append(icon, audio)
   } else {
     card.append(icon)
   }
   const details = document.createElement('div')
   details.className =
-    'file-details absolute inset-x-0 bottom-0 z-10 bg-black/85 p-2 transition-opacity md:opacity-0 md:group-hover:opacity-100'
+    'file-details absolute inset-x-0 bottom-0 z-10 bg-black/85 p-2 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100'
   details.append(
-    createTextElement(
-      'div',
-      entry.name,
-      'overflow-hidden text-ellipsis text-nowrap'
-    ),
+    createNameButton(entry.name),
     createTextElement(
       'div',
       utils.formatDate(entry.modified) || '',
@@ -321,13 +325,13 @@ function sortEntries(entries) {
 function renderStatus(message, isError = false) {
   const fileList = getFileList()
   if (!fileList) return
-  fileList.replaceChildren(
-    createTextElement(
-      'div',
-      message,
-      isError ? 'error text-red-200' : 'loading text-white'
-    )
+  const status = createTextElement(
+    'div',
+    message,
+    isError ? 'error text-red-200' : 'loading text-white'
   )
+  status.role = isError ? 'alert' : 'status'
+  fileList.replaceChildren(status)
 }
 
 /** Renders toolbar controls for the active listing. @returns {void} */
@@ -368,6 +372,8 @@ function renderToolbar() {
     button.append(
       createTextElement('span', field[0].toUpperCase() + field.slice(1))
     )
+    if (currentSort.sort === field && currentSort.direction !== 'none')
+      button.ariaLabel = `${field}, ${currentSort.direction}ending`
     appendIcon(
       button,
       icons.sort[currentSort.sort === field ? currentSort.direction : 'none']
@@ -409,6 +415,7 @@ function applySearchFilter() {
         'text-white'
       )
       emptyMessage.setAttribute('data-search-empty', 'true')
+      emptyMessage.role = 'status'
       fileList.append(emptyMessage)
     }
   } else {
@@ -484,12 +491,24 @@ function createListingUrl(path, forceRefresh) {
   return url
 }
 
+/** Loading replaces the list and toolbar, so the focused element may be gone. @param {Element | null} previous @returns {void} */
+function restoreFocus(previous) {
+  if (!(previous instanceof HTMLElement) || previous.isConnected) return
+  if (document.activeElement !== document.body) return
+  const same = previous.id
+    ? document.getElementById(previous.id)
+    : document.querySelector(`[data-sort="${previous.dataset.sort}"]`)
+  const target = same instanceof HTMLElement ? same : getFileList()
+  target?.focus({ preventScroll: true })
+}
+
 /** @param {string} path Relative directory. @param {boolean} [forceRefresh=false] Whether to bypass server cache. @returns {Promise<void>} Resolves after rendering or a handled error. */
 async function loadDirectory(path, forceRefresh = false) {
   if (!getFileList()) return
   const normalizedPath = normalizePath(path)
   currentFetchController?.abort()
   currentFetchController = new AbortController()
+  const focused = document.activeElement
   renderStatus('Loading...')
   try {
     const response = await fetch(
@@ -534,6 +553,7 @@ async function loadDirectory(path, forceRefresh = false) {
             ),
     }
     renderDirectory(currentDirectoryData.contents)
+    restoreFocus(focused)
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return
     utils.handleError(error, 'Directory listing failed')

@@ -36,6 +36,31 @@ async function canonicalRelative(root, target) {
 }
 
 /**
+ * The rules that only need the path, for records saved before a file was blocked.
+ *
+ * @param {string} [relativePath]
+ * @returns {Promise<boolean>}
+ */
+async function isBlockedPath(relativePath = '') {
+  return (
+    (await isExcluded(relativePath)) ||
+    disallowedFiles.includes(path.basename(relativePath).toLowerCase()) ||
+    isDisallowedExtension(relativePath)
+  )
+}
+
+/**
+ * @param {any[]} records
+ * @returns {Promise<any[]>}
+ */
+async function withoutBlocked(records) {
+  const blocked = await Promise.all(
+    records.map((record) => isBlockedPath(record.paths?.relative))
+  )
+  return records.filter((_, index) => !blocked[index])
+}
+
+/**
  * @param {string} filePath
  * @param {string} baseDir
  * @returns {Promise<boolean>}
@@ -112,4 +137,6 @@ async function isAllowedFilesystemEntry(filePath, baseDir) {
 
 module.exports = {
   isAllowedFilesystemEntry,
+  isBlockedPath,
+  withoutBlocked,
 }

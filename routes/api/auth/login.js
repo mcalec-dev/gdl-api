@@ -1,30 +1,41 @@
-/**
- * @typedef {import('express-session').Session & { uuid?: string }} SessionWithUuid
- */
 const router = require('express').Router()
-const User = require('../../../models/User')
-const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
 const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
 const {
+  checkPassword,
+  findAccount,
+  loginFailureLimit,
+  rejectLogin,
+} = require('../../../utils/authUtils')
+const {
   getRequestIp,
   getRequestUserAgent,
+  requireText,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
+const { requireTurnstile } = require('../../../utils/turnstile')
+
+router.post(
+  '/',
+  // first, the failure limit already looks the account up
+  requireText('username', 'email', 'password'),
+  requireTurnstile,
+  loginFailureLimit
+)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
-    log.debug(
-      'User already logged in:',
-      /** @type {any} */ (req.user)?.username
-    )
+    log.info('User already logged in:', /** @type {any} */ (req.user)?.username)
     return sendResponse.error(res, 403, 'Already logged in')
+  }
+  if (!req.body) {
+    return sendResponse.error(res, 415, 'Request body must be JSON')
   }
   const { username, email, password } = req.body
   if ((!username && !email) || !password) {
-    log.debug('Username/email or password was not provided')
+    log.warn('Username/email or password was not provided')
     return sendResponse.error(
       res,
       400,
@@ -32,31 +43,21 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     )
   }
   if (email && !validator.isEmail(email)) {
-    log.debug('Invalid email format:', email)
+    log.warn('Invalid email format:', email)
     return sendResponse.error(res, 400, 'Invalid email format')
   }
-  let user
-  if (email) {
-    user = await User.findOne({ email: { $eq: email } })
-  } else {
-    user = await User.findOne({ username: { $eq: username } })
-  }
-  if (!user) {
-    log.debug('User not found:', username, email)
-    return sendResponse.error(res, 400, 'User not found')
-  }
-  if (!user.password) {
-    log.debug('No password set for user:', username, email)
-    return sendResponse.error(res, 400, 'No password set for this account')
+  const user = await findAccount(username, email)
+  // runs even without a user, and before the status, which only the owner may see
+  const match = await checkPassword(password, user?.password)
+  if (!user || !match) {
+    if (!user) log.warn('User not found:', username, email)
+    else if (!user.password) log.warn('No password set:', username, email)
+    else log.warn('Password mismatch:', username, email)
+    return rejectLogin(res)
   }
   if (user.status === 'inactive' || user.status === 'banned') {
-    log.debug('Blocked inactive or banned login attempt:', user.username)
+    log.warn('Blocked inactive or banned login attempt:', user.username)
     return sendResponse.error(res, 403, 'Account is inactive or banned')
-  }
-  const match = await bcrypt.compare(password, user.password)
-  if (!match) {
-    log.debug('Password mismatch:', username, email)
-    return sendResponse.error(res, 400, 'Invalid password')
   }
   try {
     const uuid = require('uuid').v4()
@@ -77,7 +78,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
           useragent: String(getRequestUserAgent(req)),
         })
         await user.save()
-        const session = /** @type {SessionWithUuid} */ (req.session)
+        const session = req.session
         session.uuid = uuid
         session.save((saveErr) => {
           if (saveErr) {

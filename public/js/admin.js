@@ -1,7 +1,7 @@
 import * as utils from './index.js'
 
 /** @typedef {'info' | 'warning' | 'error'} AnnouncementSeverity */
-/** @typedef {{uuid: string, title: string, message: string, severity: AnnouncementSeverity, author?: string, created?: string | number, modified?: string | number}} Announcement */
+/** @typedef {{uuid: string, title: string, message: string, severity: AnnouncementSeverity, etag?: string, author?: string, created?: string | number, modified?: string | number}} Announcement */
 
 /**
  * Validates an announcement severity received from an API or form control.
@@ -74,6 +74,7 @@ function getAnnouncements(payload) {
         title: utils.toDisplayText(candidate.title),
         message: utils.toDisplayText(candidate.message),
         severity: normalizeSeverity(candidate.severity),
+        etag: utils.toDisplayText(candidate.etag),
         author: utils.toDisplayText(candidate.author),
         created:
           typeof candidate.created === 'string' ||
@@ -94,15 +95,19 @@ function getAnnouncements(payload) {
  * Performs a write operation for one announcement.
  *
  * @param {string} url Admin announcement endpoint.
- * @param {'POST' | 'PUT' | 'DELETE'} method HTTP method.
+ * @param {'POST' | 'PATCH' | 'DELETE'} method HTTP method.
  * @param {Record<string, unknown> | undefined} [body] Optional JSON payload.
+ * @param {string} [etag] Version the change is based on.
  * @returns {Promise<unknown>} Parsed API response.
  */
-function requestAnnouncement(url, method, body) {
+function requestAnnouncement(url, method, body, etag) {
   return utils.requestJson(utils.getAppUrl(url), {
     method,
     credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      ...(body && { 'Content-Type': 'application/json' }),
+      ...(etag && { 'If-Match': etag }),
+    },
     body: body ? JSON.stringify(body) : undefined,
   })
 }
@@ -179,14 +184,17 @@ function renderEditor(item, announcement) {
   const title = document.createElement('input')
   title.type = 'text'
   title.value = announcement.title
+  title.setAttribute('aria-label', 'Title')
   title.className =
     'flex w-full px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   const message = document.createElement('textarea')
   message.value = announcement.message
   message.rows = 2
+  message.setAttribute('aria-label', 'Message')
   message.className =
     'flex w-full px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   const severity = document.createElement('select')
+  severity.setAttribute('aria-label', 'Severity')
   severity.className =
     'flex px-2 py-1 text-xs bg-[#1f1f1f] text-white border border-white/20 rounded'
   for (const optionValue of /** @type {AnnouncementSeverity[]} */ ([
@@ -205,14 +213,15 @@ function renderEditor(item, announcement) {
   const save = document.createElement('button')
   save.type = 'button'
   save.className =
-    'px-2 py-1 bg-green-600 text-white rounded items-center text-center'
+    'px-2 py-1 bg-green-700 text-white rounded items-center text-center'
   save.textContent = 'Save'
   save.addEventListener('click', () => {
     void saveAnnouncement(
       announcement.uuid,
       title.value,
       message.value,
-      normalizeSeverity(severity.value)
+      normalizeSeverity(severity.value),
+      announcement.etag
     )
   })
   const cancel = document.createElement('button')
@@ -221,10 +230,13 @@ function renderEditor(item, announcement) {
     'px-2 py-1 bg-gray-600 text-white rounded items-center text-center'
   cancel.textContent = 'Cancel'
   cancel.addEventListener('click', () => {
-    item.replaceWith(createAnnouncementItem(announcement))
+    const restored = createAnnouncementItem(announcement)
+    item.replaceWith(restored)
+    restored.querySelector('button')?.focus()
   })
   actions.append(save, cancel)
   item.append(title, message, severity, actions)
+  title.focus()
 }
 
 /**
@@ -255,14 +267,16 @@ async function loadAnnouncements() {
  * @param {string} title New title.
  * @param {string} message New message.
  * @param {AnnouncementSeverity} severity New severity.
+ * @param {string} [etag] Version that was edited.
  * @returns {Promise<void>} Resolves after refreshing the list.
  */
-async function saveAnnouncement(uuid, title, message, severity) {
+async function saveAnnouncement(uuid, title, message, severity, etag) {
   try {
     await requestAnnouncement(
       `/api/admin/announcements/${encodeURIComponent(uuid)}`,
-      'PUT',
-      { title, message, severity }
+      'PATCH',
+      { title, message, severity },
+      etag
     )
     await loadAnnouncements()
     await refreshNavbarAnnouncements()
