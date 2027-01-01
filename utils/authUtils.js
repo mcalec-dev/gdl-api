@@ -1,4 +1,5 @@
 const crypto = require('node:crypto')
+const bcrypt = require('bcrypt')
 const log = require('./logHandler')
 const User = require('../models/User')
 const sendResponse = require('./resUtils')
@@ -15,6 +16,23 @@ const { LOGIN_FAILURE_MAX, LOGIN_FAILURE_WINDOW } = /** @type {any} */ (
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
 // the same for every failed login, so it doesn't reveal which accounts exist
 const INVALID_LOGIN = 'Invalid username or password'
+const PASSWORD_ROUNDS = 10
+// stands in when there is no password to check, so every failure takes as long
+const NO_PASSWORD_HASH = bcrypt.hashSync(crypto.randomUUID(), PASSWORD_ROUNDS)
+
+/** @param {string} password */
+function hashPassword(password) {
+  return bcrypt.hash(password, PASSWORD_ROUNDS)
+}
+
+/**
+ * @param {string} password
+ * @param {string | null} [hash] the account's, if it has one
+ */
+async function checkPassword(password, hash) {
+  const match = await bcrypt.compare(password, hash || NO_PASSWORD_HASH)
+  return Boolean(hash) && match
+}
 
 /** @param {string} [username] @param {string} [email] */
 function findAccount(username, email) {
@@ -290,6 +308,8 @@ module.exports = {
   createOAuthState,
   consumeOAuthState,
   findAccount,
+  hashPassword,
+  checkPassword,
   rejectLogin,
   loginFailureLimit,
 }

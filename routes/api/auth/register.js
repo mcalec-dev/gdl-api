@@ -1,10 +1,10 @@
 const router = require('express').Router()
 const User = require('../../../models/User')
-const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
 const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
+const { hashPassword } = require('../../../utils/authUtils')
 const {
   getRequestIp,
   getRequestUserAgent,
@@ -42,7 +42,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     )
     return sendResponse.error(res, 409, 'Username or email already exists')
   }
-  const hash = await bcrypt.hash(password, 10)
+  const hash = await hashPassword(password)
   const uuid = require('uuid').v4()
   const user = await User.create({
     username,

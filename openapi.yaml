@@ -195,7 +195,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: User already logged in
+          description: User already logged in, or the password is right but the account is inactive or banned
           content:
             application/problem+json:
               schema:

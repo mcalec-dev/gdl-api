@@ -1,10 +1,10 @@
 const router = require('express').Router()
-const bcrypt = require('bcrypt')
 const log = require('../../../utils/logHandler')
 const validator = require('validator')
 const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
 const {
+  checkPassword,
   findAccount,
   loginFailureLimit,
   rejectLogin,
@@ -40,22 +40,17 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     return sendResponse.error(res, 400, 'Invalid email format')
   }
   const user = await findAccount(username, email)
-  if (!user) {
-    log.warn('User not found:', username, email)
-    return rejectLogin(res)
-  }
-  if (!user.password) {
-    log.warn('No password set for user:', username, email)
+  // runs even without a user, and before the status, which only the owner may see
+  const match = await checkPassword(password, user?.password)
+  if (!user || !match) {
+    if (!user) log.warn('User not found:', username, email)
+    else if (!user.password) log.warn('No password set:', username, email)
+    else log.warn('Password mismatch:', username, email)
     return rejectLogin(res)
   }
   if (user.status === 'inactive' || user.status === 'banned') {
     log.warn('Blocked inactive or banned login attempt:', user.username)
     return sendResponse.error(res, 403, 'Account is inactive or banned')
-  }
-  const match = await bcrypt.compare(password, user.password)
-  if (!match) {
-    log.warn('Password mismatch:', username, email)
-    return rejectLogin(res)
   }
   try {
     const uuid = require('uuid').v4()
