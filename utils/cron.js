@@ -12,6 +12,7 @@ const tasksPath = path.join(__dirname, '..', 'tasks')
 /** @type {Map<string, RegisteredTask>} */
 let registeredTasks = new Map()
 let maintenanceTaskRunning = false
+let stopped = false
 
 /** @param {CronTaskDefinition} task */
 function assertTaskDefinition(task) {
@@ -99,11 +100,14 @@ async function startCron() {
   for (const definition of config.tasks) {
     if (definition.enabled === false) continue
     const handler = await loadTask(definition.name)
+    // a startup task can still be running when the server shuts down
+    if (stopped) return
     /** @type {RegisteredTask} */
     const task = { definition, handler, running: false }
     registeredTasks.set(definition.name, task)
     if (definition.startup === true) {
       await executeTask(definition.name)
+      if (stopped) return
     }
     if (typeof definition.interval === 'string') {
       task.timer = cron.schedule(definition.interval, () => {
@@ -125,6 +129,7 @@ async function runTask(name) {
 }
 
 function stopCron() {
+  stopped = true
   for (const task of registeredTasks.values()) {
     if (!task.timer) continue
     task.timer.stop()
