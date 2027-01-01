@@ -4,6 +4,7 @@ const ms = require('ms')
 const log = require('./logHandler')
 const config = /** @type {any} */ (require('../config'))
 const { ensureRedisClient, closeRedisClient } = require('./db/redisClient')
+const { mongoOptions } = require('./db/mongoOptions')
 const MONGODB_URL = config.MONGODB_URL
 const REDIS_URL = config.REDIS_URL
 const COOKIE_MAX_AGE = config.COOKIE_MAX_AGE
@@ -77,6 +78,7 @@ async function initSessionStore() {
     }
     const mongoStore = MongoStore.create({
       mongoUrl: MONGODB_URL,
+      mongoOptions: { ...mongoOptions },
       collectionName: 'sessions',
       ttl: ttlSeconds,
       touchAfter: Math.floor(getSessionRefreshMs() / 1000),

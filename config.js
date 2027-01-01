@@ -162,6 +162,9 @@ const settings = z.object({
   ]),
   DISALLOWED_EXTENSIONS: stringArray.default(['part', 'tmp', 'temp', 'log']),
   MONGODB_URL: text,
+  MONGODB_TIMEOUT: duration
+    .prefault('5s')
+    .pipe(z.number().min(1000, 'must be at least 1s')),
   REDIS_URL: trimmed.optional(),
   REDIS_CACHE_TTL_SECONDS: seconds.default(300),
   REDIS_CACHE_PATCH_FLAG: trimmed.default('gdl.redis.cache.layer.patched'),

@@ -32,6 +32,7 @@ const {
   enforceActiveSession,
   PASSWORD_MIN_LENGTH,
 } = require('./utils/authUtils')
+const { mongoOptions } = require('./utils/db/mongoOptions')
 const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
@@ -136,7 +137,7 @@ async function initDB() {
   await initSessionStore()
   const uri = MONGODB_URL.toString()
   let mongodb = null
-  mongodb = await require('mongoose').connect(uri)
+  mongodb = await require('mongoose').connect(uri, { ...mongoOptions })
   if (mongodb != null) log.info('MongoDB connected')
   if (mongodb === null) throw new Error('MongoDB connection failed')
   const gridfsUtils = require('./utils/gridfsUtils')
