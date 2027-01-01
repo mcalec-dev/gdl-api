@@ -317,7 +317,9 @@ function toggleOneko(enabled) {
   if (enabled && !script) {
     const nextScript = document.createElement('script')
     nextScript.id = 'oneko-script'
-    nextScript.src = 'https://sleepie.uk/oneko.js'
+    nextScript.src = getAppUrl('/vendor/oneko/oneko.js')
+    // it would otherwise look for the image next to the current page
+    nextScript.dataset.cat = getAppUrl('/vendor/oneko/oneko.gif')
     nextScript.async = true
     document.body.appendChild(nextScript)
     return

@@ -3,6 +3,7 @@ node_modules/
 min/
 dist/
 build/
+vendor/
 .github/
 
 tsconfig.json

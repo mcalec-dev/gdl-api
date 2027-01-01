@@ -122,5 +122,5 @@ module.exports = defineConfig([
     ...json.configs.recommended,
     files: ['**/*.json'],
   },
-  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css', '**/build/**'] },
+  { ignores: ['node_modules/**', '**/min/**', '**/*.min.css', '**/build/**', '**/vendor/**'] },
 ])
