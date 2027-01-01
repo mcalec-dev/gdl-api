@@ -15,7 +15,12 @@ let connectPromise = null
 /** @param {string} redisUrl */
 function createRedisClient(redisUrl) {
   /** @type {RedisClient} */
-  const client = createClient({ url: redisUrl })
+  // the 5s command timeout otherwise stops once a command is sent, so a server
+  // that stops answering holds requests for ever
+  const client = createClient({
+    url: redisUrl,
+    commandOptions: { rejectInFlight: true },
+  })
   let lastError = ''
   client.on('error', (/** @type {any} */ error) => {
     const message = error?.message || error?.code || 'unknown error'
