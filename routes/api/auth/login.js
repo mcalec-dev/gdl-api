@@ -12,11 +12,18 @@ const {
 const {
   getRequestIp,
   getRequestUserAgent,
+  requireText,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 const { requireTurnstile } = require('../../../utils/turnstile')
 
-router.post('/', requireTurnstile, loginFailureLimit)
+router.post(
+  '/',
+  // first, the failure limit already looks the account up
+  requireText('username', 'email', 'password'),
+  requireTurnstile,
+  loginFailureLimit
+)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -27,7 +34,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     return sendResponse.error(res, 415, 'Request body must be JSON')
   }
   const { username, email, password } = req.body
-  if ((!username && !email) || typeof password !== 'string' || !password) {
+  if ((!username && !email) || !password) {
     log.warn('Username/email or password was not provided')
     return sendResponse.error(
       res,

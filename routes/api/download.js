@@ -20,6 +20,10 @@ async function handleDownload(req, res) {
     log.debug('Missing uuid parameter')
     return sendResponse(res, 400, 'Missing uuid parameter')
   }
+  // a number or object from a body, or a list when the query repeats it
+  if (typeof uuid !== 'string') {
+    return sendResponse.error(res, 400, 'uuid must be a string')
+  }
   uuid = uuid.trim()
   try {
     const file = await File.findOne({ uuid }).lean()

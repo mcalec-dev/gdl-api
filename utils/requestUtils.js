@@ -1,5 +1,6 @@
 const ipaddr = require('ipaddr.js')
 const log = require('./logHandler')
+const sendResponse = require('./resUtils')
 
 /** @param {import('express').Request} req */
 function getRequestIp(req) {
@@ -13,6 +14,23 @@ function getRequestUserAgent(req) {
   return req.get('user-agent')?.trim() || 'unknown'
 }
 /**
+ * Answers 400 when a body field is there but isn't text. The spec validator
+ * only sees a URL spelled with the same trailing slash as in openapi.yaml.
+ *
+ * @param {...string} fields
+ * @returns {import('express').RequestHandler}
+ */
+function requireText(...fields) {
+  return (req, res, next) => {
+    const wrong = fields.find((field) => {
+      const value = req.body?.[field]
+      return value != null && typeof value !== 'string'
+    })
+    if (wrong) return sendResponse.error(res, 400, `${wrong} must be a string`)
+    return next()
+  }
+}
+/**
  * @param {import('express').Request} req
  */
 function requestLogger(req) {
@@ -24,5 +42,6 @@ function requestLogger(req) {
 module.exports = {
   getRequestIp,
   getRequestUserAgent,
+  requireText,
   requestLogger,
 }

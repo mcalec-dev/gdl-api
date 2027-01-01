@@ -8,18 +8,19 @@ const { hashPassword, passwordProblem } = require('../../../utils/authUtils')
 const {
   getRequestIp,
   getRequestUserAgent,
+  requireText,
 } = require('../../../utils/requestUtils')
 const { cacheControl } = require('../../../utils/cacheControl')
 const { requireTurnstile } = require('../../../utils/turnstile')
 
-router.post('/', requireTurnstile)
+router.post('/', requireText('username', 'email', 'password'), requireTurnstile)
 
 router.post('/', cacheControl('noStore'), async (req, res) => {
   if (!req.body) {
     return sendResponse.error(res, 415, 'Request body must be JSON')
   }
   const { username, email, password } = req.body
-  if (!username || typeof password !== 'string' || !password) {
+  if (!username || !password) {
     log.debug('Username or password not provided')
     return sendResponse.error(res, 400, 'Username and password are required')
   }
