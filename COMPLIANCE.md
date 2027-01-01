@@ -320,9 +320,9 @@ There are **94** standards: 78 yes, 12 partial, 3 draft and 1 optional. A standa
 
 [Content Security Policy Level 3](https://www.w3.org/TR/CSP3/)
 
-- Used for: Stored HTML, XML and SVG files, and converted `.docx` files, are sent with a policy that blocks scripts.
-- Code: [`utils/file/send.js`](utils/file/send.js), [`routes/api/files.js`](routes/api/files.js), [`server.js`](server.js)
-- Gap: Everything else only gets an empty `Content-Security-Policy-Report-Only` header, which does nothing.
+- Used for: Stored HTML, XML and SVG files, and converted `.docx` files, are sent with a policy that blocks scripts. The site pages and API docs only run their own scripts, plus Turnstile and Umami when those are on.
+- Code: [`utils/pagePolicy.js`](utils/pagePolicy.js), [`utils/file/send.js`](utils/file/send.js), [`routes/api/files.js`](routes/api/files.js), [`server.js`](server.js)
+- Gap: The pages still allow inline styles (`'unsafe-inline'` in `style-src`).
 
 ### Referrer Policy
 

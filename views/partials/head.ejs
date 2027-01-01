@@ -41,7 +41,7 @@
   <% if (umami) { %>
     <script defer src="<%= umami.scriptUrl %>" data-website-id="<%= umami.websiteId %>"></script>
   <% } %>
-  <script>
+  <script nonce="<%= locals.cspNonce %>">
     window.BASE_PATH = "<%= basePath || '' %>";
     window.TRANSCODE = { video: <%= transcode.video %>, audio: <%= transcode.audio %> };
     window.appUrl = (path) => {

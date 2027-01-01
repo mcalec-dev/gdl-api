@@ -37,6 +37,7 @@ const { addMissingSearchText } = require('./utils/search/searchText')
 const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
+const { pagePolicy } = require('./utils/pagePolicy')
 const { csrfProtection } = require('./utils/csrf')
 const { ignoreWeakIfRange } = require('./utils/preconditions')
 const passport = require('./utils/passport')
@@ -67,6 +68,7 @@ const { MulterError } = require('multer')
 const HSTS_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 
 const htmlCache = cacheControl('privateRevalidate')
+const pageCsp = pagePolicy()
 const transcode = getTranscodeSupport()
 
 const VITE_ENTRIES = [
@@ -119,6 +121,7 @@ async function initSwagger() {
     app.use(
       `${BASE_PATH}/docs`,
       htmlCache,
+      pageCsp,
       swaggerUi.serve,
       swaggerUi.setup(swaggerSpec, {
         customCssUrl: `${basePath}/css/swagger.css`,
@@ -193,7 +196,7 @@ async function renderApp() {
   ]
   for (const page of pages) {
     if (!page) continue
-    app.get(`${BASE_PATH}/${page}/`, htmlCache, async (req, res) => {
+    app.get(`${BASE_PATH}/${page}/`, htmlCache, pageCsp, async (req, res) => {
       try {
         var vars = await webVars()
         await res.render(page, {
@@ -210,6 +213,7 @@ async function renderApp() {
   app.get(
     [`${BASE_PATH}/`, `${BASE_PATH}/home/`],
     htmlCache,
+    pageCsp,
     async (req, res) => {
       try {
         var vars = await webVars()
@@ -224,20 +228,25 @@ async function renderApp() {
       }
     }
   )
-  app.get(`${BASE_PATH}/files/*subdir`, htmlCache, async (req, res) => {
-    try {
-      const vars = await webVars()
-      await res.render('files', {
-        ...vars,
-        title: 'Files',
-        currentPage: 'files',
-      })
-    } catch (error) {
-      log.error('Error rendering files page:', error)
-      sendResponse.error(res, 500, 'Error rendering page!')
+  app.get(
+    `${BASE_PATH}/files/*subdir`,
+    htmlCache,
+    pageCsp,
+    async (req, res) => {
+      try {
+        const vars = await webVars()
+        await res.render('files', {
+          ...vars,
+          title: 'Files',
+          currentPage: 'files',
+        })
+      } catch (error) {
+        log.error('Error rendering files page:', error)
+        sendResponse.error(res, 500, 'Error rendering page!')
+      }
     }
-  })
-  app.get(`${BASE_PATH}/404/`, htmlCache, async (req, res) => {
+  )
+  app.get(`${BASE_PATH}/404/`, htmlCache, pageCsp, async (req, res) => {
     try {
       var vars = await webVars()
       await res.render('404', {
@@ -270,11 +279,6 @@ async function initApp() {
   app.use(
     lusca({
       xframe: 'SAMEORIGIN',
-      // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce
-      csp: {
-        policy: {},
-        reportOnly: true,
-      },
       nosniff: true,
       referrerPolicy: 'same-origin',
     })
@@ -411,7 +415,7 @@ async function initRoutes() {
   }
   await renderApp()
   log.info('Frontend routes mounted')
-  app.use(htmlCache, async (req, res) => {
+  app.use(htmlCache, pageCsp, async (req, res) => {
     log.debug('Page not found:', req.path)
     try {
       var vars = await webVars()
