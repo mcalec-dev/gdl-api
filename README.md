@@ -102,5 +102,7 @@ the reverse proxy must forward the prefix unchanged and terminate HTTPS when pro
 
 Behind a reverse proxy, set `TRUST_PROXY` to its address, such as `loopback` for one on the same host. No `X-Forwarded-*` header is trusted otherwise, so all visitors share one rate limit and production logins fail.
 
-The existing `GET /api/health/` endpoint (or `GET /<BASE_PATH>/api/health/` when prefixed) is a liveness check and returns HTTP `204`.
-It confirms that the application is listening, but does not verify MongoDB or Redis readiness.
+There are two health checks, both under `/<BASE_PATH>` when prefixed and both returning HTTP `204` when they pass:
+
+- `GET /api/health/` is a liveness check. It confirms that the application is listening, and nothing else. The Docker health check uses it, since restarting the application doesn't bring a database back.
+- `GET /api/health/ready` is a readiness check. It returns `503` unless MongoDB answers, and Redis too when sessions are kept there. Point load balancers and uptime monitors at this one.

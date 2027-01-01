@@ -2089,6 +2089,22 @@ paths:
       responses:
         '204':
           description: API is healthy
+  /health/ready/:
+    get:
+      tags:
+        - Health
+      security: []
+      summary: Readiness check
+      description: Confirms that MongoDB answers, and Redis when sessions are kept in it
+      responses:
+        '204':
+          description: Ready to serve requests
+        '503':
+          description: A database is unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /user/:
     get:
       tags:
