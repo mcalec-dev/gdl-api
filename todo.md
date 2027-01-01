@@ -71,10 +71,9 @@
   - then remove `public/icons.json`, `getIcons()`, and `getIconAlias()`, confirm first since `/icons.json` is a public url (breaking change)
   - verify the files, random, and viewer pages, the context menu, unknown shortcodes and times like `10:30:45`, the vite dev server, and `BASE_PATH`
 
-- content security policy for the site pages, today they only send an empty report-only header:
-  - host `oneko.js` with the site instead of loading it from sleepie.uk
-  - use nonces for the inline scripts in `head.ejs`, replace the `onclick` in `modal.ejs`, and only allow umami and turnstile when `UMAMI_ENABLED` and `TURNSTILE_ENABLED` are on
-  - no sanitizer is needed, all text is escaped. use `dompurify` if announcements ever allow html or markdown
+- content security policy follow-ups:
+  - `style-src` still allows `'unsafe-inline'`, move the `style` attributes in `pools.js`, `stats.js`, and `admin.ejs` into classes, then check swagger ui and the vite dev server before removing it
+  - no sanitizer is needed while all text is escaped, use `dompurify` if announcements ever allow html or markdown
 
 - MIME handling (v0.9.1 or later, with the tests and admin routes):
   - partial: files are served with their detected type and `nosniff`
@@ -97,7 +96,7 @@
 
 ## standards compliance
 
-from the iso/rfc review. the page csp and bearer tokens are already listed in this file
+from the iso/rfc review. bearer tokens are already listed in this file
 
 ### smaller gaps
 
@@ -109,6 +108,21 @@ from the iso/rfc review. the page csp and bearer tokens are already listed in th
 - add `exposedHeaders` to cors so other sites can read `Link`, `ETag`, the paging headers, `RateLimit-*`, and `Retry-After`
 - text files are always labelled utf-8, even when they use another encoding
 - `RateLimit-*` headers follow an old draft, wait for the final RFC
+
+## known issues
+
+noticed while fixing the review findings. "not tested" means it was only read in the code
+
+- CodeQL reports `js/missing-token-validation` on `server.js` because it does not recognize the check in `utils/csrf.js`. this is a false positive: dismiss it on github, or require a csrf token (breaking change for api clients)
+- registration has no off switch
+- sign-up still says when a username or email is taken, only login hides it
+- right-clicking a text or document file opens an empty menu, so it cannot be added to a pool from the page
+- a conversion that fails partway is sent as if it were complete, the ffmpeg exit code is ignored (not tested)
+- gif conversion ignores `MAX_BUFFER_SIZE`
+- slow image conversions can take every `IMAGE_CONCURRENCY` slot and delay all other images
+- `check-files` never removes unknown fields, mongoose drops the `$unset` for fields outside the schema
+- unchanged files keep a collection or author name that an older sync rewrote, such as under `au__thor` folders (not tested)
+- `public/js/files.js` trims names, so files or folders that start or end with a space likely cannot be opened (not tested)
 
 ## code cleanup
 
@@ -129,6 +143,8 @@ these are unused or have no effect, but some are still relevant and removing the
 - `utils/file/listing.js`: the `isRoot` option and the second `DISALLOWED_DIRS` check
   - the `DISALLOWED_FILES` check beside it is redundant too now that `isExcluded()` hides dotfiles
 - cache clears for keys nothing writes: `pool:<uuid>:true` and `files:`
+- `views/partials/modal.ejs`: no view includes it, and the page policy would block its inline `onclick`
+- `filename-reserved-regex` and `@types/filename-reserved-regex`: nothing imports them
 - small ones:
   - the second `currentUser.oauth` check when unlinking in `routes/api/auth/provider.js`
   - the `!req.user` check in `routes/api/admin/index.js`
