@@ -24,11 +24,12 @@ async function findFileById(fileId) {
     file: await bucket.find({ _id: objectId }).next(),
   }
 }
-function initGridFS(dbName = 'gdl') {
+function initGridFS() {
   try {
-    const db = /** @type {any} */ (mongoose.connection.getClient().db(dbName))
+    // the database MONGODB_URL names
+    const db = /** @type {any} */ (mongoose.connection.db)
     gridFSBucket = new GridFSBucket(db)
-    log.info('GridFS bucket initialized for database:', dbName)
+    log.info('GridFS bucket initialized for database:', db.databaseName)
     return gridFSBucket
   } catch (error) {
     log.error('Error initializing GridFS:', error)

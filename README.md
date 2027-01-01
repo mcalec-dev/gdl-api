@@ -73,7 +73,7 @@ The cleanup task removes nothing if `BASE_DIR` is empty, or if more than `CLEANU
 The production image uses Node.js 24 (LTS) and listens on port `3030`. MongoDB is required;
 Redis is used for caching and sessions when enabled.
 The application also needs a writable directory mounted at `BASE_DIR` for filesystem scanning.
-Uploaded file contents are stored in MongoDB GridFS.
+Uploaded file contents are stored in MongoDB GridFS, in the database named in `MONGODB_URL`. Older versions always used a database called `gdl`. If yours has another name, earlier uploads are still in the `fs.files` and `fs.chunks` collections of `gdl`.
 
 Build and run the standalone image:
 
