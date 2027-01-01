@@ -468,6 +468,9 @@ process.on('unhandledRejection', (reason, promise) => {
 })
 
 let isShuttingDown = false
+// docker kills the process 10s after asking it to stop
+const SHUTDOWN_GRACE_MS = 5000
+
 async function shutdown() {
   if (isShuttingDown) return
   isShuttingDown = true
@@ -481,7 +484,12 @@ async function shutdown() {
           else resolve()
         })
       })
-      await serverClosed
+      // close() waits for every request, and a stalled one never finishes
+      const cutOff = setTimeout(() => {
+        log.warn('Closing the connections that are still open')
+        server.closeAllConnections()
+      }, SHUTDOWN_GRACE_MS)
+      await serverClosed.finally(() => clearTimeout(cutOff))
     }
     log.info('HTTP server shut down')
   } catch (error) {
@@ -500,6 +508,8 @@ async function shutdown() {
     log.error('Failed to shut down MongoDB connection:', error)
   }
   log.info('Process terminated')
+  // a sync can still be hashing a large file, with nowhere left to save it
+  setTimeout(() => process.exit(), 1000).unref()
 }
 
 process.on('SIGTERM', () => void shutdown())
