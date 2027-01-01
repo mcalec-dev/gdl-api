@@ -3,6 +3,7 @@ const fs = require('fs')
 const os = require('os')
 const multer = require('multer')
 const { uploadFile } = require('../../utils/gridfsUtils')
+const { pathInside } = require('../../utils/pathUtils')
 const { requireRole } = require('../../utils/authUtils')
 const { FILE_UPLOAD_LIMIT } = /** @type {any} */ (require('../../config'))
 const router = express.Router()
@@ -27,12 +28,14 @@ router.post(
   requireRole('user'),
   upload.single('file'),
   async (req, res) => {
+    // multer names the file itself, this keeps any other path from being used
+    const uploaded = req.file && pathInside(os.tmpdir(), req.file.path)
     try {
-      if (!req.file) {
+      if (!req.file || !uploaded) {
         return sendResponse.error(res, 400, 'No file uploaded')
       }
       const fileId = await uploadFile(
-        fs.createReadStream(req.file.path),
+        fs.createReadStream(uploaded),
         req.file.originalname,
         { contentType: req.file.mimetype, size: req.file.size }
       )
@@ -50,9 +53,9 @@ router.post(
       log.error('Upload error:', error)
       return sendResponse.error(res, 500, 'File upload failed')
     } finally {
-      if (req.file) {
+      if (uploaded) {
         await fs.promises
-          .rm(req.file.path, { force: true })
+          .rm(uploaded, { force: true })
           .catch((error) => log.warn('Could not remove the upload:', error))
       }
     }

@@ -83,6 +83,19 @@ const safePath = (baseDir, ...pathComponents) => {
 }
 
 /**
+ * The full form of a path that is inside the directory, or null for any other.
+ *
+ * @param {string} directory
+ * @param {string} filePath
+ */
+const pathInside = (directory, filePath) => {
+  const resolved = path.resolve(filePath)
+  return resolved.startsWith(path.resolve(directory) + path.sep)
+    ? resolved
+    : null
+}
+
+/**
  * @param {string} targetPath
  * @param {string} baseDir
  * @returns {boolean}
@@ -235,6 +248,7 @@ module.exports = {
   validatePathSegments,
   safePath,
   isPathSafe,
+  pathInside,
   validateRequestParams,
   safeApiPath,
   pathExists,
