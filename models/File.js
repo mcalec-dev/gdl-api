@@ -18,6 +18,8 @@ module.exports = mongoose.model(
       sidecar: { type: Object, required: false, index: false },
       hash: { type: String, required: true, index: true },
       uuid: { type: String, required: true, index: true, unique: true },
+      // no index, one can't speed up a substring match
+      searchText: { type: String, select: false },
     },
     { suppressReservedKeysWarning: true, versionKey: false }
   )

@@ -13,6 +13,7 @@ const { isImageFile, isVideoFile, isAudioFile } = require('./typeGuards')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile } = require('./sidecar')
 const { invalidatePathCaches } = require('./cacheInvalidation')
+const { buildSearchText } = require('../search/searchText')
 const log = require('../logHandler')
 const { spawnFfprobe } = require('../ffmpeg/ffprobe')
 const config = /** @type {any} */ (require('../../config'))
@@ -34,6 +35,7 @@ const fileFields = new Set([
   'sidecar',
   'hash',
   'uuid',
+  'searchText',
 ])
 
 /** @param {unknown} value */
@@ -107,7 +109,8 @@ async function checkFileRecord(localPath, knownRecord = null) {
     return { found: false, updated: false, valid: null }
   }
   const record =
-    knownRecord || (await File.findOne({ 'paths.local': localPath }))
+    knownRecord ||
+    (await File.findOne({ 'paths.local': localPath }).select('+searchText'))
   if (!record) return { found: false, updated: false, valid: null }
   let stats
   try {
@@ -185,6 +188,9 @@ async function checkFileRecord(localPath, knownRecord = null) {
       unknownFields.map((field) => [field, 1])
     )
   }
+  // also repairs one left behind by a change to the searched fields
+  const searchText = buildSearchText({ ...record.toObject(), ...updates })
+  if (record.searchText !== searchText) updates.searchText = searchText
   if (Object.keys(updates).length === 0) {
     return { found: true, updated: false, valid }
   }
@@ -202,7 +208,7 @@ async function checkFileRecord(localPath, knownRecord = null) {
 
 /** @returns {Promise<{ checked: number, updated: number, invalid: number }>} */
 async function checkAllFileRecords() {
-  const cursor = File.find({}).cursor()
+  const cursor = File.find({}).select('+searchText').cursor()
   let checked = 0
   let updated = 0
   let invalid = 0

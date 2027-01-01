@@ -20,6 +20,7 @@ const { getStoredSize } = require('./listing')
 const { getFileMime, calculateFileHash } = require('./mimeAndHash')
 const { readSidecarFile, isSidecarObject } = require('./sidecar')
 const { invalidatePathCaches } = require('./cacheInvalidation')
+const { buildSearchText } = require('../search/searchText')
 const HASH_PENDING_META_KEY = '__gdlHashPending'
 
 /** @param {unknown} hash */
@@ -216,28 +217,27 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
       }
     }
     if (!existing) {
+      const record = {
+        ...fileObj,
+        paths: {
+          local: fileObj.paths.local || null,
+          relative: fileObj.paths.relative || null,
+          remote: fileObj.paths.remote || null,
+        },
+        uuid: fileObj.uuid || uuid.v4() || null,
+        size: fileObj.size || 0,
+        type: fileObj.type || null,
+        collection: fileObj.collection || null,
+        mime: fileObj.mime || null,
+        hash: hash || null,
+        created: fileObj.created || null,
+        modified: fileObj.modified || null,
+        meta: { ...fileObj.meta },
+        sidecar: isSidecarObject(fileObj.sidecar) ? fileObj.sidecar : null,
+      }
       const createdFile = await File.findOneAndUpdate(
         filter,
-        {
-          $set: {
-            ...fileObj,
-            paths: {
-              local: fileObj.paths.local || null,
-              relative: fileObj.paths.relative || null,
-              remote: fileObj.paths.remote || null,
-            },
-            uuid: fileObj.uuid || uuid.v4() || null,
-            size: fileObj.size || 0,
-            type: fileObj.type || null,
-            collection: fileObj.collection || null,
-            mime: fileObj.mime || null,
-            hash: hash || null,
-            created: fileObj.created || null,
-            modified: fileObj.modified || null,
-            meta: { ...fileObj.meta },
-            sidecar: isSidecarObject(fileObj.sidecar) ? fileObj.sidecar : null,
-          },
-        },
+        { $set: { ...record, searchText: buildSearchText(record) } },
         {
           upsert: true,
           returnDocument: 'after',
@@ -280,9 +280,11 @@ async function upsertFileEntry(fileObj, returnStats = false, options = {}) {
           ? { result: existing, isNew: false, updated: false }
           : existing
       }
+      const stored = existing.toObject?.() ?? existing
+      const searchText = buildSearchText({ ...stored, ...update })
       existing = await File.findOneAndUpdate(
         filter,
-        { $set: update },
+        { $set: { ...update, searchText } },
         { returnDocument: 'after' }
       )
       await invalidatePathCaches(fileObj.paths.local, fileObj.paths.relative)

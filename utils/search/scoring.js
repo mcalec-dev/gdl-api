@@ -135,4 +135,4 @@ function scoreResult(result, queryStr, type, searchType) {
   return Math.max(0, score)
 }
 
-module.exports = { scoreResult }
+module.exports = { FIELD_GROUPS, scoreResult }

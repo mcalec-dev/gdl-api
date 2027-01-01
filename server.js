@@ -33,6 +33,7 @@ const {
   PASSWORD_MIN_LENGTH,
 } = require('./utils/authUtils')
 const { mongoOptions } = require('./utils/db/mongoOptions')
+const { addMissingSearchText } = require('./utils/search/searchText')
 const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
@@ -140,6 +141,8 @@ async function initDB() {
   mongodb = await require('mongoose').connect(uri, { ...mongoOptions })
   if (mongodb != null) log.info('MongoDB connected')
   if (mongodb === null) throw new Error('MongoDB connection failed')
+  // before listening, so no search runs against records that lack it
+  await addMissingSearchText()
   const gridfsUtils = require('./utils/gridfsUtils')
   gridfsUtils.initGridFS()
 }
