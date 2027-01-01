@@ -141,6 +141,8 @@ async function countActiveSessions() {
   return typeof count === 'number' ? count : 0
 }
 async function shutdownSessionStore() {
+  // the mongodb store has a client of its own, which keeps the process alive
+  if (storeKind === 'mongo') await /** @type {any} */ (store).close()
   await closeRedisClient()
 }
 module.exports = {
