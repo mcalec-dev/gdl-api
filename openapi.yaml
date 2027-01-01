@@ -257,7 +257,8 @@ paths:
                   description: Email address of the user
                 password:
                   type: string
-                  description: Password for the user account
+                  minLength: 15
+                  description: Password for the user account, at least 15 characters and at most 72 bytes in UTF-8
                 turnstileToken:
                   type: string
                   description: Token from the Cloudflare Turnstile widget, required when TURNSTILE_ENABLED is on
@@ -268,7 +269,7 @@ paths:
         '204':
           description: User successfully registered and logged in
         '400':
-          description: Missing required fields, invalid email format, or a missing or rejected Turnstile token
+          description: Missing required fields, a password that is too short or too long, invalid email format, or a missing or rejected Turnstile token
           content:
             application/problem+json:
               schema:

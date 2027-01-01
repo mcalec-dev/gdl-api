@@ -26,6 +26,10 @@ root/              # defined with `BASE_DIR`
 
 an example dotenv file with every setting and its default is in `.env.example`
 
+## Passwords
+
+A new password needs at least 15 characters and can be at most 72 bytes, which is all bcrypt reads. Any characters are allowed, including spaces.
+
 ## Sessions
 
 A session ends after `COOKIE_MAX_AGE` (default 30 days) without a request. Each request starts that time again, so a session in regular use lasts until it is logged out or revoked.

@@ -27,8 +27,11 @@
         <div>
           <label for="password" class="mb-1 block text-gray-300">
             Password
+            <span class="text-xs text-gray-400">
+              (at least <%= passwordMinLength %> characters)
+            </span>
           </label>
-          <input type="password" id="password" name="password" required autocomplete="new-password" placeholder="Enter your password" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-4 py-2 text-white" />
+          <input type="password" id="password" name="password" required minlength="<%= passwordMinLength %>" autocomplete="new-password" placeholder="Enter your password" class="w-full rounded border border-white/20 bg-[#1f1f1f] px-4 py-2 text-white" />
         </div>
         <div>
           <label for="confirm" class="mb-1 block text-gray-300">

@@ -4,7 +4,7 @@ const log = require('../../../utils/logHandler')
 const validator = require('validator')
 const { COOKIE_MAX_AGE } = /** @type {any} */ (require('../../../config'))
 const sendResponse = require('../../../utils/resUtils')
-const { hashPassword } = require('../../../utils/authUtils')
+const { hashPassword, passwordProblem } = require('../../../utils/authUtils')
 const {
   getRequestIp,
   getRequestUserAgent,
@@ -19,9 +19,14 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     return sendResponse.error(res, 415, 'Request body must be JSON')
   }
   const { username, email, password } = req.body
-  if (!username || !password) {
+  if (!username || typeof password !== 'string' || !password) {
     log.debug('Username or password not provided')
     return sendResponse.error(res, 400, 'Username and password are required')
+  }
+  const problem = passwordProblem(password)
+  if (problem) {
+    log.debug('Password rejected:', problem)
+    return sendResponse.error(res, 400, problem)
   }
   const registeredEmail = email || undefined
   if (registeredEmail && !validator.isEmail(registeredEmail)) {

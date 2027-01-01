@@ -17,8 +17,32 @@ const OAUTH_STATE_TTL_MS = 5 * 60 * 1000
 // the same for every failed login, so it doesn't reveal which accounts exist
 const INVALID_LOGIN = 'Invalid username or password'
 const PASSWORD_ROUNDS = 10
+// NIST SP 800-63B's minimum when a password is the only factor
+const PASSWORD_MIN_LENGTH = 15
+// bcrypt silently ignores anything after this
+const PASSWORD_MAX_BYTES = 72
 // stands in when there is no password to check, so every failure takes as long
 const NO_PASSWORD_HASH = bcrypt.hashSync(crypto.randomUUID(), PASSWORD_ROUNDS)
+
+/** @param {string} password */
+function fitsBcrypt(password) {
+  return Buffer.byteLength(password) <= PASSWORD_MAX_BYTES
+}
+
+/**
+ * @param {string} password a new password
+ * @returns {string | null} why it can't be used
+ */
+function passwordProblem(password) {
+  // by code point, so an emoji counts as one character
+  if ([...password].length < PASSWORD_MIN_LENGTH) {
+    return `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
+  }
+  if (!fitsBcrypt(password)) {
+    return `Password must be at most ${PASSWORD_MAX_BYTES} bytes, accented letters and emoji use more than one`
+  }
+  return null
+}
 
 /** @param {string} password */
 function hashPassword(password) {
@@ -31,7 +55,8 @@ function hashPassword(password) {
  */
 async function checkPassword(password, hash) {
   const match = await bcrypt.compare(password, hash || NO_PASSWORD_HASH)
-  return Boolean(hash) && match
+  // a longer password would match on its first bytes alone
+  return Boolean(hash) && match && fitsBcrypt(password)
 }
 
 /** @param {string} [username] @param {string} [email] */
@@ -308,6 +333,8 @@ module.exports = {
   createOAuthState,
   consumeOAuthState,
   findAccount,
+  PASSWORD_MIN_LENGTH,
+  passwordProblem,
   hashPassword,
   checkPassword,
   rejectLogin,

@@ -28,7 +28,10 @@ const {
   initSessionStore,
   shutdownSessionStore,
 } = require('./utils/sessionStore')
-const { enforceActiveSession } = require('./utils/authUtils')
+const {
+  enforceActiveSession,
+  PASSWORD_MIN_LENGTH,
+} = require('./utils/authUtils')
 const { allowedCorsOrigins, buildUrl } = require('./utils/urlUtils')
 const { buildSitemap, buildRobots, siteOrigin } = require('./utils/sitemap')
 const { cacheControl } = require('./utils/cacheControl')
@@ -165,6 +168,7 @@ async function webVars() {
     viteAssets,
     viteStylesheet,
     turnstileSiteKey: TURNSTILE_ENABLED ? TURNSTILE_SITE_KEY : '',
+    passwordMinLength: PASSWORD_MIN_LENGTH,
     transcode,
     umami: UMAMI_ENABLED
       ? { scriptUrl: UMAMI_SCRIPT_URL, websiteId: UMAMI_WEBSITE_ID }
