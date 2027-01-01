@@ -27,7 +27,7 @@ router.post('/', cacheControl('noStore'), async (req, res) => {
     return sendResponse.error(res, 415, 'Request body must be JSON')
   }
   const { username, email, password } = req.body
-  if ((!username && !email) || !password) {
+  if ((!username && !email) || typeof password !== 'string' || !password) {
     log.warn('Username/email or password was not provided')
     return sendResponse.error(
       res,
